@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Input from '../components/common/Input';
 import Button from '../components/common/Button';
 import { useNavigate } from 'react-router-dom';
+import ChurchBrand from '../components/common/ChurchBrand';
 
 
 const Login = () => {
@@ -58,10 +59,7 @@ const Login = () => {
       <div className="w-full md:w-1/2 flex flex-col justify-center items-center px-8 sm:px-16 lg:px-24">
         <div className="w-full max-w-md">
           {/* Logo Placeholder */}
-          <div className="mb-10 text-center">
-            <h1 className="text-4xl font-bold text-heroes-green">heroes</h1>
-            <p className="text-xs tracking-[0.3em] text-gray-400 mt-1 uppercase">Church</p>
-          </div>
+          <ChurchBrand className="mb-10 text-center" size="large" />
           
           <form onSubmit={handleLogin}>
             <Input 

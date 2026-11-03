@@ -4,6 +4,7 @@ import Dashboard from './pages/Dashboard';
 import Register from './pages/Register';
 import GuestRegister from './pages/GuestRegister';
 import VerifyOtp from './pages/VerifyOtp';
+import ChurchSettings from './pages/ChurchSettings';
 
 function App() {
   return (
@@ -14,6 +15,7 @@ function App() {
         <Route path="/register/guest" element={<GuestRegister />} />
         <Route path="/verify-otp" element={<VerifyOtp />} />
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/settings" element={<ChurchSettings />} />
       </Routes>
     </Router>
   );

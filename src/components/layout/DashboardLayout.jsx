@@ -1,69 +1,78 @@
-import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import ChurchBrand from '../common/ChurchBrand';
 
 const DashboardLayout = ({ children }) => {
-  const location = useLocation(); // Para malaman natin kung nasaang page tayo
+  const location = useLocation();
 
-  // Reusable function para ma-highlight yung active menu sa sidebar
-  const getNavClass = (path) => {
-    return `p-3 rounded-md cursor-pointer transition-colors mb-2 font-medium ${
-      location.pathname === path 
-        ? "bg-heroes-light text-heroes-green" 
-        : "text-gray-600 hover:bg-gray-100"
+  const getNavClass = (path) =>
+    `mb-2 block rounded-md p-3 font-medium transition-colors ${
+      location.pathname === path
+        ? 'bg-heroes-light text-heroes-green'
+        : 'text-gray-600 hover:bg-gray-100'
     }`;
-  };
 
   return (
     <div className="flex h-screen w-full bg-gray-50 font-sans">
-      
-      {/* 1. Sidebar (Left Column) */}
-      <aside className="w-64 bg-white border-r border-gray-200 flex flex-col">
-        {/* Logo Area */}
-        <div className="p-6 border-b border-gray-100 text-center">
-          <h2 className="text-2xl font-bold text-heroes-green">heroes</h2>
-          <p className="text-[10px] tracking-widest text-gray-400 uppercase">Church</p>
+      <aside className="flex w-64 flex-col border-r border-gray-200 bg-white">
+        <div className="border-b border-gray-100 p-6 text-center">
+          <ChurchBrand />
         </div>
 
-        {/* Navigation Menus */}
-        <nav className="flex-1 p-4 overflow-y-auto">
-          <p className="text-xs font-bold text-gray-400 mb-4 mt-2 px-3">OVERVIEW</p>
+        <nav className="flex-1 overflow-y-auto p-4">
+          <p className="mb-4 mt-2 px-3 text-xs font-bold text-gray-400">
+            OVERVIEW
+          </p>
           <ul className="mb-6">
-            <Link to="/dashboard"><li className={getNavClass('/dashboard')}>🏠 Home</li></Link>
-            <Link to="/announcements"><li className={getNavClass('/announcements')}>📢 Announcements</li></Link>
+            <li>
+              <Link to="/dashboard" className={getNavClass('/dashboard')}>
+                Home
+              </Link>
+            </li>
+            <li>
+              <Link to="/announcements" className={getNavClass('/announcements')}>
+                Announcements
+              </Link>
+            </li>
           </ul>
 
-          <p className="text-xs font-bold text-gray-400 mb-4 px-3">COMMUNITY</p>
+          <p className="mb-4 px-3 text-xs font-bold text-gray-400">
+            COMMUNITY
+          </p>
           <ul>
-            <Link to="/events"><li className={getNavClass('/events')}>📅 Events</li></Link>
-            <Link to="/lighthouse"><li className={getNavClass('/lighthouse')}>🧭 Lighthouse</li></Link>
-            <Link to="/ministry"><li className={getNavClass('/ministry')}>❤️ Ministry</li></Link>
+            <li>
+              <Link to="/events" className={getNavClass('/events')}>
+                Events
+              </Link>
+            </li>
+            <li>
+              <Link to="/lighthouse" className={getNavClass('/lighthouse')}>
+                Lighthouse
+              </Link>
+            </li>
+            <li>
+              <Link to="/ministry" className={getNavClass('/ministry')}>
+                Ministry
+              </Link>
+            </li>
+            <li>
+              <Link to="/settings" className={getNavClass('/settings')}>
+                Church Settings
+              </Link>
+            </li>
           </ul>
         </nav>
       </aside>
 
-      {/* 2. Main Content Area (Right Column) */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-        
-        {/* Top Navbar */}
-        <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-8 shadow-sm z-10">
-          <h1 className="text-xl font-semibold text-gray-800 capitalize">
+      <div className="flex flex-1 flex-col overflow-hidden">
+        <header className="z-10 flex h-16 items-center justify-between border-b border-gray-200 bg-white px-8 shadow-sm">
+          <h1 className="text-xl font-semibold capitalize text-gray-800">
             {location.pathname.replace('/', '') || 'Dashboard'}
           </h1>
-          
-          <div className="flex items-center gap-4">
-            <button className="text-gray-400 hover:text-heroes-green">🔔</button>
-            {/* Profile Avatar Placeholder */}
-            <div className="w-9 h-9 bg-heroes-green text-white rounded-full flex items-center justify-center font-bold shadow-md cursor-pointer">
-              BA
-            </div>
-          </div>
         </header>
 
-        {/* Dynamic Page Content (Dito papasok yung iba't ibang pages) */}
         <main className="flex-1 overflow-x-hidden overflow-y-auto p-8">
           {children}
         </main>
-        
       </div>
     </div>
   );

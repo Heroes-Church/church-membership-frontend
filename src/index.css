@@ -1,3 +1,15 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+.text-heroes-green {
+    color: var(--church-primary, #047050) !important;
+}
+
+.bg-heroes-green {
+    background-color: var(--church-primary, #047050) !important;
+}
+
+.bg-heroes-light {
+    background-color: var(--church-secondary, #e6f0ec) !important;
+}
