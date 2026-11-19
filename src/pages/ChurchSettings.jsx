@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import DashboardLayout from '../components/layout/DashboardLayout';
+import Skeleton from '../components/common/Skeleton';
+import Spinner from '../components/common/Spinner';
 
 const apiBaseUrl = (
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
@@ -41,9 +42,45 @@ const initialForm = {
   contact_email: '',
   contact_phone: '',
   address: '',
-  primary_color: '#047050',
+  primary_color: '#027d6e',
   secondary_color: '#E6F0EC',
 };
+
+const ChurchSettingsSkeleton = () => (
+  <section
+    aria-busy="true"
+    className="mx-auto max-w-3xl rounded-lg border border-gray-200 bg-white p-6"
+  >
+    <Skeleton className="mb-2 h-7 w-52 max-w-full" />
+    <Skeleton className="mb-6 h-4 w-full max-w-lg" />
+
+    <div className="grid gap-5">
+      {[0, 1, 2, 3].map((item) => (
+        <div key={item} className="grid gap-2">
+          <Skeleton className="h-4 w-28" />
+          <Skeleton className={item === 3 ? 'h-20 w-full' : 'h-12 w-full'} />
+        </div>
+      ))}
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        {[0, 1].map((item) => (
+          <div key={item} className="grid gap-2">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-12 w-full" />
+          </div>
+        ))}
+      </div>
+
+      <div className="grid gap-2">
+        <Skeleton className="h-4 w-52 max-w-full" />
+        <Skeleton className="h-28 w-48 max-w-full" />
+        <Skeleton className="h-10 w-full" />
+      </div>
+
+      <Skeleton className="h-12 w-40" />
+    </div>
+  </section>
+);
 
 const ChurchSettings = () => {
   const [form, setForm] = useState(initialForm);
@@ -85,7 +122,7 @@ const ChurchSettings = () => {
           contact_email: settings.contact_email || '',
           contact_phone: settings.contact_phone || '',
           address: settings.address || '',
-          primary_color: settings.primary_color || '#047050',
+          primary_color: settings.primary_color || '#027d6e',
           secondary_color: settings.secondary_color || '#E6F0EC',
         });
         setLogoUrl(settings.logo_url);
@@ -156,26 +193,19 @@ const ChurchSettings = () => {
   };
 
   if (isLoading) {
-    return (
-      <DashboardLayout>
-        <p>Nilo-load ang church settings...</p>
-      </DashboardLayout>
-    );
+    return <ChurchSettingsSkeleton />;
   }
 
   if (!isAdmin) {
     return (
-      <DashboardLayout>
-        <p className="text-red-700" role="alert">
-          {errorMessage || 'Admin lang ang may access sa settings na ito.'}
-        </p>
-      </DashboardLayout>
+      <p className="text-red-700" role="alert">
+        {errorMessage || 'Admin lang ang may access sa settings na ito.'}
+      </p>
     );
   }
 
   return (
-    <DashboardLayout>
-      <section className="mx-auto max-w-3xl rounded-lg border border-gray-200 bg-white p-6">
+    <section className="mx-auto max-w-3xl rounded-lg border border-gray-200 bg-white p-6">
         <h1 className="mb-2 text-2xl font-bold text-gray-800">
           Church Settings
         </h1>
@@ -309,13 +339,14 @@ const ChurchSettings = () => {
           <button
             type="submit"
             disabled={isSaving}
+            aria-busy={isSaving}
             className="rounded-md bg-green-700 px-5 py-3 font-semibold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isSaving ? 'Sine-save...' : 'Save settings'}
+            {isSaving && <Spinner className="mr-2 h-4 w-4 align-middle" />}
+            Save settings
           </button>
         </form>
-      </section>
-    </DashboardLayout>
+    </section>
   );
 };
 

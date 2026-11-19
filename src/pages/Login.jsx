@@ -2,19 +2,21 @@ import { useState } from 'react';
 import Input from '../components/common/Input';
 import Button from '../components/common/Button';
 import { useNavigate } from 'react-router-dom';
-import ChurchBrand from '../components/common/ChurchBrand';
-
+import AuthLayout from '../components/layout/AuthLayout';
 
 const Login = () => {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [infoMessage, setInfoMessage] = useState('');
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setErrorMessage('');
+    setInfoMessage('');
     setIsSubmitting(true);
 
     try {
@@ -53,78 +55,120 @@ const Login = () => {
   };
 
   return (
-    <div className="flex h-screen w-full bg-white font-sans">
-      
-      {/* Left Column: Form Area */}
-      <div className="w-full md:w-1/2 flex flex-col justify-center items-center px-8 sm:px-16 lg:px-24">
-        <div className="w-full max-w-md">
-          {/* Logo Placeholder */}
-          <ChurchBrand className="mb-10 text-center" size="large" />
-          
-          <form onSubmit={handleLogin}>
-            <Input 
-              label="Email Address" 
-              type="email" 
-              placeholder="Email" 
-              value={email} 
-              onChange={(e) => setEmail(e.target.value)} 
-              required 
-            />
-            
-            <Input 
-              label="Password" 
-              type="password" 
-              placeholder="Minimum of 8 characters" 
-              value={password} 
-              onChange={(e) => setPassword(e.target.value)} 
-              required 
-            />
+    <AuthLayout>
+      <form onSubmit={handleLogin}>
+        <Input
+          label="Email Address"
+          type="email"
+          placeholder="Email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          autoComplete="email"
+          required
+        />
 
-            {errorMessage && (
-              <p className="mb-4 text-sm text-red-600" role="alert">
-                {errorMessage}
-              </p>
-            )}
+        <Input
+          label="Password"
+          type={isPasswordVisible ? 'text' : 'password'}
+          placeholder="Minimum of 8 characters"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="current-password"
+          required
+          rightAdornment={
+            <button
+              type="button"
+              className="rounded p-1 text-gray-500 hover:text-gray-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-heroes-green"
+              onClick={() => setIsPasswordVisible((visible) => !visible)}
+              aria-label={isPasswordVisible ? 'Hide password' : 'Show password'}
+              aria-pressed={isPasswordVisible}
+            >
+              {isPasswordVisible ? (
+                <svg
+                  aria-hidden="true"
+                  className="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                >
+                  <path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+                  <path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c5.2 0 8.6 4.3 9.5 6-.4.8-1.2 1.8-2.2 2.8M6.2 6.2C3.9 7.6 2.8 9.6 2.5 11c.9 1.7 4.3 6 9.5 6 1 0 1.9-.2 2.7-.5" />
+                </svg>
+              ) : (
+                <svg
+                  aria-hidden="true"
+                  className="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                >
+                  <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" />
+                  <circle cx="12" cy="12" r="2.5" />
+                </svg>
+              )}
+            </button>
+          }
+        />
 
-            {/* Checkbox: Keep me logged in */}
-            <div className="flex items-center mb-6 mt-1">
-                <input type="checkbox" id="remember" className="mr-2 accent-heroes-green rounded" />
-                <label htmlFor="remember" className="text-xs text-gray-500 cursor-pointer">Keep me logged in</label>
-            </div>
-
-            <Button type="submit" variant="primary" disabled={isSubmitting}>
-              {isSubmitting ? 'Signing in...' : 'Sign in'}
-            </Button>
-          </form>
-
-          {/* Links Below Button */}
-          <div className="mt-4 text-center flex flex-col items-center gap-6">
-            <Button variant="ghost" onClick={() => navigate('/register/guest')}>
-              I am a guest / first-time attendee
-            </Button>
-            
-            <div className="w-full mt-4">
-                 <Button variant="outline" onClick={() => navigate('/register')}>
-                  Create Member Account
-                 </Button>
-            </div>
-          </div>
-          
-          <p className="text-[10px] text-gray-400 text-center mt-12">Heroes Church @2026</p>
+        <div className="-mt-2 mb-5 flex justify-end">
+          <button
+            type="button"
+            className="text-xs text-gray-500 underline decoration-gray-300 underline-offset-2 hover:text-heroes-green"
+            onClick={() =>
+              setInfoMessage(
+                'Password reset is not available yet. Please contact your church administrator.'
+              )
+            }
+          >
+            Forgot password?
+          </button>
         </div>
+
+        {infoMessage && (
+          <p className="mb-4 text-sm text-gray-600" role="status">
+            {infoMessage}
+          </p>
+        )}
+
+        {errorMessage && (
+          <p className="mb-4 text-sm text-red-600" role="alert">
+            {errorMessage}
+          </p>
+        )}
+
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={isSubmitting}
+          isLoading={isSubmitting}
+          loadingLabel="Signing in"
+        >
+          Sign in
+        </Button>
+      </form>
+
+      <div className="mt-5 text-center">
+        <button
+          type="button"
+          className="text-sm font-medium text-gray-800 underline decoration-gray-400 underline-offset-2 hover:text-heroes-green"
+          onClick={() => navigate('/register/guest')}
+        >
+          I am a guest / first-time attendee
+        </button>
       </div>
 
-      {/* Right Column: Visual Area (Hidden on mobile) */}
-      {/* We will add your image and the Nehemiah verse here soon! */}
-      <div className="hidden md:flex md:w-1/2 bg-heroes-green relative p-12 flex-col justify-end">
-         <div className="bg-white p-6 rounded-lg max-w-sm mb-12 shadow-lg relative z-10">
-            <h2 className="text-2xl font-bold text-heroes-green mb-2">Nehemiah 7:1</h2>
-            <p className="text-gray-700 text-sm">
-              After the wall had been rebuilt and I had set the doors in place, the gatekeepers, the musicians and the Levites were appointed.
-            </p>
-         </div>
+      <div className="mt-10">
+        <Button variant="outline" onClick={() => navigate('/register')}>
+          Create New Member Account
+        </Button>
       </div>
-    </div>
+
+      <p className="mt-5 text-center text-xs text-gray-400">
+        © {new Date().getFullYear()}
+      </p>
+    </AuthLayout>
   );
 };
 

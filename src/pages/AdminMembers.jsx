@@ -1,6 +1,54 @@
 import { useEffect, useState } from 'react';
+import Skeleton from '../components/common/Skeleton';
+import Spinner from '../components/common/Spinner';
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+
+const AdminMembersSkeleton = () => (
+  <div
+    aria-busy="true"
+    className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]"
+  >
+    <section className="rounded-lg border border-gray-200 bg-white p-6">
+      <Skeleton className="mb-3 h-7 w-56 max-w-full" />
+      <Skeleton className="mb-2 h-4 w-full max-w-xl" />
+      <Skeleton className="mb-6 h-4 w-3/4 max-w-lg" />
+
+      <div className="space-y-3">
+        <div className="grid grid-cols-4 gap-3 border-b border-gray-200 p-3">
+          {[0, 1, 2, 3].map((item) => (
+            <Skeleton key={item} className="h-3 w-full max-w-20" />
+          ))}
+        </div>
+        {[0, 1, 2, 3, 4].map((row) => (
+          <div
+            key={row}
+            className="grid grid-cols-4 items-center gap-3 border-b border-gray-100 p-3"
+          >
+            {[0, 1, 2, 3].map((cell) => (
+              <Skeleton
+                key={cell}
+                className={`h-4 w-full ${cell === 3 ? 'max-w-24' : 'max-w-32'}`}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section className="h-fit rounded-lg border border-gray-200 bg-white p-6">
+      <Skeleton className="mb-5 h-6 w-48 max-w-full" />
+      <div className="space-y-5">
+        {[0, 1, 2, 3, 4].map((item) => (
+          <div key={item} className="space-y-2">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-4 w-full max-w-56" />
+          </div>
+        ))}
+      </div>
+    </section>
+  </div>
+);
 
 async function apiRequest(path, options = {}) {
   const token = localStorage.getItem('token');
@@ -155,7 +203,7 @@ const AdminMembers = () => {
   };
 
   if (isLoading) {
-    return <p className="p-8">Nilo-load ang Member Management...</p>;
+    return <AdminMembersSkeleton />;
   }
 
   if (!isAdmin) {
@@ -231,7 +279,18 @@ const AdminMembers = () => {
             <p className="mb-5 text-sm text-gray-600">{selectedUser.email}</p>
 
             {isLoadingProfile && (
-              <p className="text-sm text-gray-600">Nilo-load ang profile...</p>
+              <dl aria-busy="true" className="grid gap-4">
+                {[0, 1, 2, 3, 4].map((item) => (
+                  <div key={item} className="space-y-2">
+                    <dt>
+                      <Skeleton className="h-3 w-20" />
+                    </dt>
+                    <dd>
+                      <Skeleton className="h-4 w-full max-w-56" />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             )}
 
             {profile && (
@@ -301,7 +360,8 @@ const AdminMembers = () => {
                 )}
 
                 <button
-                  className="mt-5 w-full rounded-md bg-emerald-700 px-4 py-3 font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  aria-busy={isUpdatingRole}
+                  className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-md bg-emerald-700 px-4 py-3 font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
                   onClick={handlePromoteToMember}
                   disabled={
                     isUpdatingRole ||
@@ -310,7 +370,8 @@ const AdminMembers = () => {
                     selectedUser.roles?.includes('Member')
                   }
                 >
-                  {isUpdatingRole ? 'Ina-update...' : 'Confirm and assign Member role'}
+                  {isUpdatingRole && <Spinner />}
+                  Confirm and assign Member role
                 </button>
               </div>
             )}

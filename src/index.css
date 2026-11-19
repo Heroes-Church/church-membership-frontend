@@ -1,15 +1,7 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
-.text-heroes-green {
-    color: var(--church-primary, #047050) !important;
-}
-
-.bg-heroes-green {
-    background-color: var(--church-primary, #047050) !important;
-}
-
-.bg-heroes-light {
-    background-color: var(--church-secondary, #e6f0ec) !important;
+@theme inline {
+  --color-heroes-green: var(--church-primary, #027d6e);
+  --color-heroes-light: var(--church-secondary, #e6f0ec);
+  --color-heroes-dark: #02422f;
 }

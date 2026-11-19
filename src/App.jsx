@@ -5,6 +5,9 @@ import Register from './pages/Register';
 import GuestRegister from './pages/GuestRegister';
 import VerifyOtp from './pages/VerifyOtp';
 import ChurchSettings from './pages/ChurchSettings';
+import MemberDirectory from './pages/MemberDirectory';
+import AdminMembers from './pages/AdminMembers';
+import DashboardLayout from './components/layout/DashboardLayout';
 
 function App() {
   return (
@@ -14,8 +17,12 @@ function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/register/guest" element={<GuestRegister />} />
         <Route path="/verify-otp" element={<VerifyOtp />} />
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/settings" element={<ChurchSettings />} />
+        <Route element={<DashboardLayout />}>
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/settings" element={<ChurchSettings />} />
+          <Route path="/members" element={<MemberDirectory />} />
+          <Route path="/admin/members" element={<AdminMembers />} />
+        </Route>
       </Routes>
     </Router>
   );

@@ -1,0 +1,235 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import Skeleton from '../components/common/Skeleton';
+
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+).replace(/\/$/, '');
+
+const MemberDirectorySkeleton = () => (
+  <div aria-busy="true" className="overflow-x-auto">
+    <div className="min-w-[640px]">
+      <div className="grid grid-cols-4 gap-4 border-b border-gray-200 p-3">
+        {[0, 1, 2, 3].map((item) => (
+          <Skeleton key={item} className="h-3 w-24 max-w-full" />
+        ))}
+      </div>
+      {[0, 1, 2, 3, 4].map((row) => (
+        <div
+          key={row}
+          className="grid grid-cols-4 gap-4 border-b border-gray-100 p-3"
+        >
+          {[0, 1, 2, 3].map((cell) => (
+            <Skeleton
+              key={cell}
+              className={`h-4 w-full ${cell === 0 ? 'max-w-40' : 'max-w-32'}`}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
+const MemberDirectory = () => {
+  const [members, setMembers] = useState([]);
+  const [pagination, setPagination] = useState(null);
+  const [page, setPage] = useState(1);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadMembers = async () => {
+      setIsLoading(true);
+      setErrorMessage('');
+
+      try {
+        const token = localStorage.getItem('token');
+
+        if (!token) {
+          throw new Error('Please sign in to view the member directory.');
+        }
+
+        const response = await fetch(
+          `${API_BASE_URL}/api/v1/members?page=${page}`,
+          {
+            headers: {
+              Accept: 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        let result;
+
+        try {
+          result = await response.json();
+        } catch {
+          throw new Error(
+            'The server did not return JSON. Check that the Laravel API is running.'
+          );
+        }
+
+        if (!response.ok) {
+          if (response.status === 401) {
+            throw new Error('Your sign-in has expired. Please sign in again.');
+          }
+
+          if (response.status === 403) {
+            throw new Error(
+              'Your account does not have permission to view members.'
+            );
+          }
+
+          const validationMessage = Object.values(result.errors || {}).flat()[0];
+          throw new Error(
+            validationMessage ||
+              result.message ||
+              'Could not load the member directory.'
+          );
+        }
+
+        if (isMounted) {
+          setMembers(Array.isArray(result.data) ? result.data : []);
+          setPagination(result.meta || null);
+        }
+      } catch (error) {
+        if (isMounted) {
+          setErrorMessage(
+            error instanceof Error
+              ? error.message
+              : 'Could not connect to the server. Please try again.'
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void loadMembers();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [page]);
+
+  const currentPage = pagination?.current_page || page;
+  const lastPage = pagination?.last_page || 1;
+  const totalMembers = pagination?.total ?? members.length;
+
+  return (
+    <section className="rounded-lg border border-gray-200 bg-white p-6">
+        <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-800">
+              Member Directory
+            </h1>
+            <p className="mt-1 text-sm text-gray-600">
+              {isLoading ? (
+                <Skeleton className="h-4 w-40" />
+              ) : (
+                `Verified church members: ${totalMembers}`
+              )}
+            </p>
+          </div>
+
+          <Link
+            to="/admin/members"
+            className="rounded-md border border-emerald-700 px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-50"
+          >
+            Review Guests
+          </Link>
+        </div>
+
+        {isLoading && <MemberDirectorySkeleton />}
+
+        {!isLoading && errorMessage && (
+          <div className="rounded-md bg-red-50 p-4 text-sm text-red-800">
+            <p role="alert">{errorMessage}</p>
+
+            {errorMessage.toLowerCase().includes('sign in') && (
+              <Link
+                to="/"
+                className="mt-3 inline-block font-semibold underline"
+              >
+                Go to sign in
+              </Link>
+            )}
+          </div>
+        )}
+
+        {!isLoading && !errorMessage && members.length === 0 && (
+          <p className="py-8 text-center text-gray-600">
+            No Members are listed yet. Newly registered accounts remain Guests
+            until an Admin confirms their membership.
+          </p>
+        )}
+
+        {!isLoading && !errorMessage && members.length > 0 && (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-gray-200 text-gray-600">
+                    <th className="p-3">Name</th>
+                    <th className="p-3">Email</th>
+                    <th className="p-3">Phone</th>
+                    <th className="p-3">City / Municipality</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {members.map((member) => (
+                    <tr key={member.id} className="border-b border-gray-100">
+                      <td className="p-3 font-medium text-gray-800">
+                        {member.name}
+                      </td>
+                      <td className="p-3">{member.email}</td>
+                      <td className="p-3">
+                        {member.profile?.phone_number || 'Not provided'}
+                      </td>
+                      <td className="p-3">
+                        {member.profile?.city_municipality || 'Not provided'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-5 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                disabled={currentPage <= 1 || isLoading}
+                className="rounded-md border border-gray-300 px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Previous
+              </button>
+
+              <span className="text-sm text-gray-600">
+                Page {currentPage} of {lastPage}
+              </span>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setPage((current) => Math.min(lastPage, current + 1))
+                }
+                disabled={currentPage >= lastPage || isLoading}
+                className="rounded-md border border-gray-300 px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
+          </>
+        )}
+    </section>
+  );
+};
+
+export default MemberDirectory;
