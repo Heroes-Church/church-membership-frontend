@@ -49,7 +49,6 @@ export const adminNavigationSections = [
       { label: 'Messages', to: null, icon: MessagesSquare },
       { label: 'Counseling', to: null, icon: HeartHandshake },
       { label: 'ChatBot', to: null, icon: Bot },
-      { label: 'Settings', to: '/settings', icon: Settings },
     ],
   },
   {
@@ -57,6 +56,7 @@ export const adminNavigationSections = [
     items: [
       { label: 'Roles & Permission', to: null, icon: ShieldCheck },
       { label: 'Audit Logs', to: null, icon: ScrollText },
+      { label: 'Church Settings', to: '/settings', icon: Settings },
     ],
   },
 ];

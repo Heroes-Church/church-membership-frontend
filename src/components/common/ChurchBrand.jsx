@@ -1,8 +1,5 @@
 import { useEffect, useState } from 'react';
-
-const apiBaseUrl = (
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
-).replace(/\/$/, '');
+import { getJson } from '../../services/api';
 
 const defaultSettings = {
   name: 'Heroes Church BGC',
@@ -48,16 +45,8 @@ const ChurchBrand = ({
       handleSettingsUpdated
     );
 
-    fetch(`${apiBaseUrl}/api/v1/church-settings`, {
-      headers: { Accept: 'application/json' },
-    })
-      .then(async (response) => {
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.message || 'Hindi ma-load ang church branding.');
-        }
-
+    getJson('/api/v1/church-settings')
+      .then((data) => {
         if (isMounted) {
           applySettings(data.data);
         }

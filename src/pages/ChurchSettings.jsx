@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
+import { getJson } from '../services/api';
 import Skeleton from '../components/common/Skeleton';
 import Spinner from '../components/common/Spinner';
 
-const apiBaseUrl = (
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
-).replace(/\/$/, '');
-
 async function apiRequest(path, { token, ...options } = {}) {
+  const apiBaseUrl = (
+    import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+  ).replace(/\/$/, '');
   const headers = {
     Accept: 'application/json',
     ...options.headers,
@@ -82,7 +82,17 @@ const ChurchSettingsSkeleton = () => (
   </section>
 );
 
+
+
+const tabs = [
+  { id: 'general', label: 'General Info' },
+  { id: 'branding', label: 'Branding' },
+  { id: 'classification', label: 'Member Classification' },
+  { id: 'appearance', label: 'Appearance' },
+];
+
 const ChurchSettings = () => {
+  const [activeTab, setActiveTab] = useState('general');
   const [form, setForm] = useState(initialForm);
   const [token, setToken] = useState('');
   const [logoUrl, setLogoUrl] = useState(null);
@@ -106,8 +116,8 @@ const ChurchSettings = () => {
         setToken(savedToken);
 
         const [meResponse, settingsResponse] = await Promise.all([
-          apiRequest('/api/v1/auth/me', { token: savedToken }),
-          apiRequest('/api/v1/church-settings'),
+          getJson('/api/v1/auth/me', { token: savedToken }),
+          getJson('/api/v1/church-settings'),
         ]);
 
         if (!meResponse.user?.roles?.includes('Admin')) {
@@ -214,138 +224,190 @@ const ChurchSettings = () => {
         </p>
 
         <form onSubmit={handleSave} className="grid gap-5">
+  <div
+    role="tablist"
+    aria-label="Church settings"
+    className="flex flex-wrap border-b border-gray-200"
+  >
+    {tabs.map((tab) => (
+      <button
+        key={tab.id}
+        id={`church-settings-tab-${tab.id}`}
+        type="button"
+        role="tab"
+        aria-selected={activeTab === tab.id}
+        aria-controls="church-settings-panel"
+        onClick={() => setActiveTab(tab.id)}
+        className={`border-b-2 px-3 py-2 text-sm ${
+          activeTab === tab.id
+            ? 'border-green-700 font-semibold text-green-800'
+            : 'border-transparent text-gray-600 hover:text-gray-900'
+        }`}
+      >
+        {tab.label}
+      </button>
+    ))}
+  </div>
+
+  <div
+    id="church-settings-panel"
+    role="tabpanel"
+    aria-labelledby={`church-settings-tab-${activeTab}`}
+    className="min-h-64"
+  >
+    {activeTab === 'general' && (
+      <div className="grid gap-5">
+        <label className="grid gap-2 text-sm font-medium text-gray-700">
+          Church name
+          <input
+            name="name"
+            value={form.name}
+            onChange={handleChange}
+            maxLength={150}
+            required
+            className="rounded-md border border-gray-300 p-3"
+          />
+        </label>
+
+        <label className="grid gap-2 text-sm font-medium text-gray-700">
+          Contact email
+          <input
+            name="contact_email"
+            type="email"
+            value={form.contact_email}
+            onChange={handleChange}
+            className="rounded-md border border-gray-300 p-3"
+          />
+        </label>
+
+        <label className="grid gap-2 text-sm font-medium text-gray-700">
+          Contact phone
+          <input
+            name="contact_phone"
+            type="tel"
+            value={form.contact_phone}
+            onChange={handleChange}
+            maxLength={32}
+            className="rounded-md border border-gray-300 p-3"
+          />
+        </label>
+
+        <label className="grid gap-2 text-sm font-medium text-gray-700">
+          Address
+          <textarea
+            name="address"
+            value={form.address}
+            onChange={handleChange}
+            rows={3}
+            className="rounded-md border border-gray-300 p-3"
+          />
+        </label>
+      </div>
+    )}
+
+    {activeTab === 'branding' && (
+      <div className="grid gap-5">
+        <div className="grid gap-5 sm:grid-cols-2">
           <label className="grid gap-2 text-sm font-medium text-gray-700">
-            Church name
+            Primary color
             <input
-              name="name"
-              value={form.name}
+              name="primary_color"
+              type="color"
+              value={form.primary_color}
               onChange={handleChange}
-              maxLength={150}
-              required
-              className="rounded-md border border-gray-300 p-3"
+              className="h-12 w-full rounded-md border border-gray-300 p-1"
             />
           </label>
 
           <label className="grid gap-2 text-sm font-medium text-gray-700">
-            Contact email
+            Secondary color
             <input
-              name="contact_email"
-              type="email"
-              value={form.contact_email}
+              name="secondary_color"
+              type="color"
+              value={form.secondary_color}
               onChange={handleChange}
-              className="rounded-md border border-gray-300 p-3"
+              className="h-12 w-full rounded-md border border-gray-300 p-1"
             />
           </label>
+        </div>
 
-          <label className="grid gap-2 text-sm font-medium text-gray-700">
-            Contact phone
-            <input
-              name="contact_phone"
-              type="tel"
-              value={form.contact_phone}
-              onChange={handleChange}
-              maxLength={32}
-              className="rounded-md border border-gray-300 p-3"
-            />
+        <div className="grid gap-3">
+          <label className="text-sm font-medium text-gray-700">
+            Church logo (JPG, PNG, or WebP; maximum 2 MB)
           </label>
 
-          <label className="grid gap-2 text-sm font-medium text-gray-700">
-            Address
-            <textarea
-              name="address"
-              value={form.address}
-              onChange={handleChange}
-              rows={3}
-              className="rounded-md border border-gray-300 p-3"
+          {logoUrl && !removeLogo && (
+            <img
+              src={logoUrl}
+              alt="Current church logo"
+              className="max-h-28 max-w-48 rounded border border-gray-200 object-contain p-2"
             />
-          </label>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            <label className="grid gap-2 text-sm font-medium text-gray-700">
-              Primary color
-              <input
-                name="primary_color"
-                type="color"
-                value={form.primary_color}
-                onChange={handleChange}
-                className="h-12 w-full rounded-md border border-gray-300 p-1"
-              />
-            </label>
-
-            <label className="grid gap-2 text-sm font-medium text-gray-700">
-              Secondary color
-              <input
-                name="secondary_color"
-                type="color"
-                value={form.secondary_color}
-                onChange={handleChange}
-                className="h-12 w-full rounded-md border border-gray-300 p-1"
-              />
-            </label>
-          </div>
-
-          <div className="grid gap-3">
-            <label className="text-sm font-medium text-gray-700">
-              Church logo (JPG, PNG, or WebP; maximum 2 MB)
-            </label>
-
-            {logoUrl && !removeLogo && (
-              <img
-                src={logoUrl}
-                alt="Current church logo"
-                className="max-h-28 max-w-48 rounded border border-gray-200 object-contain p-2"
-              />
-            )}
-
-            <input
-              type="file"
-              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-              onChange={(event) => {
-                setLogoFile(event.target.files?.[0] || null);
-                setRemoveLogo(false);
-              }}
-              className="block w-full text-sm text-gray-700"
-            />
-
-            {logoUrl && (
-              <label className="flex items-center gap-2 text-sm text-gray-700">
-                <input
-                  type="checkbox"
-                  checked={removeLogo}
-                  onChange={(event) => {
-                    setRemoveLogo(event.target.checked);
-                    if (event.target.checked) {
-                      setLogoFile(null);
-                    }
-                  }}
-                />
-                Alisin ang kasalukuyang logo
-              </label>
-            )}
-          </div>
-
-          {errorMessage && (
-            <p className="text-sm text-red-700" role="alert">
-              {errorMessage}
-            </p>
           )}
 
-          {successMessage && (
-            <p className="text-sm text-green-800" role="status">
-              {successMessage}
-            </p>
-          )}
+          <input
+            type="file"
+            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+            onChange={(event) => {
+              setLogoFile(event.target.files?.[0] || null);
+              setRemoveLogo(false);
+            }}
+            className="block w-full text-sm text-gray-700"
+          />
 
-          <button
-            type="submit"
-            disabled={isSaving}
-            aria-busy={isSaving}
-            className="rounded-md bg-green-700 px-5 py-3 font-semibold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isSaving && <Spinner className="mr-2 h-4 w-4 align-middle" />}
-            Save settings
-          </button>
-        </form>
+          {logoUrl && (
+            <label className="flex items-center gap-2 text-sm text-gray-700">
+              <input
+                type="checkbox"
+                checked={removeLogo}
+                onChange={(event) => {
+                  setRemoveLogo(event.target.checked);
+                  if (event.target.checked) {
+                    setLogoFile(null);
+                  }
+                }}
+              />
+              Alisin ang kasalukuyang logo
+            </label>
+          )}
+        </div>
+      </div>
+    )}
+
+    {activeTab === 'classification' && (
+      <p className="py-6 text-sm text-gray-600">
+        Dito natin idaragdag ang member classifications sa susunod na batch.
+      </p>
+    )}
+
+    {activeTab === 'appearance' && (
+      <p className="py-6 text-sm text-gray-600">
+        Dito natin idaragdag ang appearance settings sa susunod na batch.
+      </p>
+    )}
+  </div>
+
+  {errorMessage && (
+    <p className="text-sm text-red-700" role="alert">
+      {errorMessage}
+    </p>
+  )}
+
+  {successMessage && (
+    <p className="text-sm text-green-800" role="status">
+      {successMessage}
+    </p>
+  )}
+
+  <button
+    type="submit"
+    disabled={isSaving}
+    aria-busy={isSaving}
+    className="rounded-md bg-green-700 px-5 py-3 font-semibold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
+  >
+    {isSaving && <Spinner className="mr-2 h-4 w-4 align-middle" />}
+    Save settings
+  </button>
+</form>
     </section>
   );
 };

@@ -5,3 +5,30 @@
   --color-heroes-light: var(--church-secondary, #e6f0ec);
   --color-heroes-dark: #02422f;
 }
+
+.thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #9ca3af transparent;
+}
+
+.thin-scrollbar::-webkit-scrollbar {
+  width: 1px;
+}
+
+.thin-scrollbar::-webkit-scrollbar-button,
+.thin-scrollbar::-webkit-scrollbar-button:single-button,
+.thin-scrollbar::-webkit-scrollbar-button:vertical:decrement,
+.thin-scrollbar::-webkit-scrollbar-button:vertical:increment {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.thin-scrollbar::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: #9ca3af;
+}
+
+.thin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}

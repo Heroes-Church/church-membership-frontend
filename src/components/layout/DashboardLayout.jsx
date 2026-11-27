@@ -3,10 +3,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 import ChurchBrand from '../common/ChurchBrand';
 import AdminSidebar from '../admin/AdminSidebar';
 import AdminSidebarSkeleton from '../admin/AdminSidebarSkeleton';
-
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
-).replace(/\/$/, '');
+import { getJson } from '../../services/api';
 
 const DashboardLayout = () => {
   const location = useLocation();
@@ -20,46 +17,28 @@ const DashboardLayout = () => {
     const token = localStorage.getItem('token');
 
     if (!token) {
-      return undefined;
+      return;
     }
-
-    const controller = new AbortController();
 
     const loadCurrentUser = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
-          headers: {
-            Accept: 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          signal: controller.signal,
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.message || 'Could not load your account role.');
-        }
+        const data = await getJson('/api/v1/auth/me', { token });
 
         setCurrentUser(data.user || null);
         setNavigationError('');
         setIsLoadingCurrentUser(false);
       } catch (error) {
-        if (error.name !== 'AbortError') {
-          setCurrentUser(null);
-          setNavigationError(
-            error instanceof Error
-              ? error.message
-              : 'Could not load role-based navigation.'
-          );
-          setIsLoadingCurrentUser(false);
-        }
+        setCurrentUser(null);
+        setNavigationError(
+          error instanceof Error
+            ? error.message
+            : 'Could not load role-based navigation.'
+        );
+        setIsLoadingCurrentUser(false);
       }
     };
 
     void loadCurrentUser();
-
-    return () => controller.abort();
   }, []);
 
   const isAdmin = currentUser?.roles?.includes('Admin') || false;
@@ -136,7 +115,7 @@ const DashboardLayout = () => {
           </h1>
         </header>
 
-        <main className="flex-1 overflow-x-hidden overflow-y-auto p-8">
+        <main className="thin-scrollbar flex-1 overflow-x-hidden overflow-y-auto p-8">
           <Outlet context={{ currentUser, isLoadingCurrentUser }} />
         </main>
       </div>
