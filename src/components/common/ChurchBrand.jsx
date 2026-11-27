@@ -68,11 +68,11 @@ const ChurchBrand = ({
 
   if (logoOnly && settings.logo_url && !compact) {
     return (
-      <div className={className}>
+      <div className={`w-full ${className}`}>
         <img
           src={settings.logo_url}
           alt={`${settings.name} logo`}
-          className="mx-auto max-h-20 max-w-48 object-contain"
+          className="mx-auto h-8 w-auto max-w-full object-contain"
         />
       </div>
     );
@@ -80,12 +80,12 @@ const ChurchBrand = ({
 
   if (logoOnly && compact) {
     return (
-      <div className={className}>
+      <div className={`w-full ${className}`}>
         {settings.logo_url ? (
           <img
             src={settings.logo_url}
             alt={`${settings.name} logo`}
-            className="mx-auto max-h-8 max-w-10 object-contain"
+            className="mx-auto h-7 w-8 max-w-full object-contain"
           />
         ) : (
           <span
@@ -106,7 +106,7 @@ const ChurchBrand = ({
     return (
       <div className={className}>
         <div
-          className="inline-flex flex-col items-center"
+          className="mx-auto inline-flex flex-col items-center"
           aria-label={`${settings.name} logo placeholder`}
         >
           <span

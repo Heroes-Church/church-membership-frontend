@@ -65,7 +65,7 @@ const DashboardLayout = () => {
       ) : (
         <aside className="flex h-screen w-56 shrink-0 flex-col border-r border-gray-200 bg-white">
           <div className="border-b border-gray-100 p-6 text-center">
-            <ChurchBrand />
+            <ChurchBrand logoOnly />
           </div>
 
           <nav aria-label="Main navigation" className="flex-1 p-4">
