@@ -116,6 +116,7 @@ export const GeneralInfoTab = ({ form, onChange }) => (
         value={form.address}
         onChange={onChange}
         rows={2}
+        placeholder="Enter the church address"
         autoComplete="street-address"
         className={`${fieldClassName} min-h-12 resize-y rounded-2xl`}
       />
@@ -133,6 +134,7 @@ export const GeneralInfoTab = ({ form, onChange }) => (
         value={form.contact_email}
         onChange={onChange}
         maxLength={254}
+        placeholder="Enter a contact email address"
         autoComplete="email"
         className={`rounded-full ${fieldClassName}`}
       />
@@ -150,6 +152,7 @@ export const GeneralInfoTab = ({ form, onChange }) => (
         value={form.contact_phone}
         onChange={onChange}
         maxLength={32}
+        placeholder="Enter a contact phone number"
         autoComplete="tel"
         className={`rounded-full ${fieldClassName}`}
       />
