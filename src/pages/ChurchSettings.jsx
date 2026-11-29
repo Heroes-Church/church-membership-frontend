@@ -76,7 +76,7 @@ async function apiRequest(path, { token, ...options } = {}) {
   if (!response.ok) {
     const validationMessage = Object.values(data.errors || {}).flat()[0];
     throw new Error(
-      validationMessage || data.message || 'Hindi nagtagumpay ang request.'
+      validationMessage || data.message || 'The request failed.'
     );
   }
 
@@ -136,7 +136,7 @@ const ChurchSettings = () => {
         const savedToken = localStorage.getItem('token');
 
         if (!savedToken) {
-          throw new Error('Mag-sign in muna para buksan ang settings.');
+          throw new Error('Sign in to open the settings.');
         }
 
         const meResponse = await getJson('/api/v1/auth/me', {
@@ -144,7 +144,7 @@ const ChurchSettings = () => {
         });
 
         if (!meResponse.user?.roles?.includes('Admin')) {
-          throw new Error('Admin lang ang puwedeng mag-edit ng church settings.');
+          throw new Error('Only admins can edit church settings.');
         }
 
         const settingsResponse = await getJson('/api/v1/church-settings', {
@@ -163,7 +163,7 @@ const ChurchSettings = () => {
         });
       } catch (error) {
         setErrorMessage(
-          error instanceof Error ? error.message : 'Hindi ma-load ang settings.'
+          error instanceof Error ? error.message : 'Unable to load settings.'
         );
       } finally {
         setIsLoading(false);
@@ -230,7 +230,7 @@ const ChurchSettings = () => {
     if (
       !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
     ) {
-      setErrorMessage('Pumili ng JPG, PNG, o WebP na image file.');
+      setErrorMessage('Choose a JPG, PNG, or WebP image file.');
       clearAssetPreview(asset);
       setAssetFiles((current) => ({ ...current, [asset]: null }));
       if (assetInputRefs[asset].current) {
@@ -243,8 +243,8 @@ const ChurchSettings = () => {
     if (file.size > maxSize) {
       setErrorMessage(
         asset === 'banner'
-          ? 'Hindi dapat lumagpas sa 25 MB ang banner.'
-          : 'Hindi dapat lumagpas sa 2 MB ang logo o icon.'
+          ? 'The banner must not exceed 25 MB.'
+          : 'The logo or icon must not exceed 2 MB.'
       );
       clearAssetPreview(asset);
       setAssetFiles((current) => ({ ...current, [asset]: null }));
@@ -332,7 +332,7 @@ const ChurchSettings = () => {
       });
 
       if (!response.data) {
-        throw new Error('Hindi ma-confirm ang na-save na church settings.');
+        throw new Error('Unable to confirm that the church settings were saved.');
       }
 
       const settings = normalizeSettings(response.data, form);
@@ -349,7 +349,7 @@ const ChurchSettings = () => {
       setAssetUrls(nextAssetUrls);
       setAssetFiles(initialAssetFiles);
       setRemovedAssets(initialRemovedAssets);
-      setSuccessMessage('Na-save na ang church settings.');
+      setSuccessMessage('Church settings saved.');
 
       assetNames.forEach((asset) => {
         clearAssetPreview(asset);
@@ -370,7 +370,7 @@ const ChurchSettings = () => {
       );
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : 'Hindi na-save ang settings.'
+        error instanceof Error ? error.message : 'Unable to save settings.'
       );
     } finally {
       setIsSaving(false);
@@ -384,7 +384,7 @@ const ChurchSettings = () => {
   if (!isAdmin) {
     return (
       <p className="text-red-700" role="alert">
-        {errorMessage || 'Admin lang ang may access sa settings na ito.'}
+        {errorMessage || 'Only admins can access these settings.'}
       </p>
     );
   }
@@ -446,8 +446,7 @@ const ChurchSettings = () => {
               Church Settings
             </h1>
             <p className="mt-1 text-[10px] text-gray-500 sm:text-xs">
-              I-edit dito ang pangalan, contact details, logo, at kulay ng
-              church.
+              Edit the church name, contact details, logo, and colors here.
             </p>
           </div>
 
