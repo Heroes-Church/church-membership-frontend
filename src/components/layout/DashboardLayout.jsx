@@ -49,6 +49,7 @@ const DashboardLayout = () => {
     '/dashboard': 'Dashboard',
     '/members': 'Members',
     '/admin/members': 'Newcomers',
+    '/admin/audit-logs': 'Audit Logs',
     '/settings': 'Settings',
   };
   const pageTitle =
