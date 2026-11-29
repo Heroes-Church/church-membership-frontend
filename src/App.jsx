@@ -7,6 +7,7 @@ import VerifyOtp from './pages/VerifyOtp';
 import ChurchSettings from './pages/ChurchSettings';
 import MemberDirectory from './pages/MemberDirectory';
 import AdminMembers from './pages/AdminMembers';
+import AuditTrail from './pages/AuditTrail';
 import DashboardLayout from './components/layout/DashboardLayout';
 
 function App() {
@@ -22,6 +23,7 @@ function App() {
           <Route path="/settings" element={<ChurchSettings />} />
           <Route path="/members" element={<MemberDirectory />} />
           <Route path="/admin/members" element={<AdminMembers />} />
+          <Route path="/admin/audit-logs" element={<AuditTrail />} />
         </Route>
       </Routes>
     </Router>

@@ -1,0 +1,21 @@
+.audit-history {max-width:62rem;margin:auto;color:#203a32}
+.audit-history h2 {font-size:1.5rem;font-weight:700;margin-bottom:1rem}
+.audit-history article {background:white;border:1px solid #d4dfd9;border-radius:.65rem;margin:.7rem 0;padding:1rem 1.25rem}
+.audit-history h3 {font-size:1.1rem;font-weight:650;text-transform:capitalize}
+.audit-history p {margin:.4rem 0}
+.audit-history summary,.audit-history a {color:#075a42;cursor:pointer;text-decoration:underline}
+.audit-history pre {white-space:pre-wrap;overflow-wrap:anywhere;background:#f0f5f2;padding:.6rem}
+.audit-history footer {display:flex;align-items:center;justify-content:space-between;margin:1rem 0}
+.audit-history button {border:1px solid #567368;border-radius:.4rem;padding:.35rem .65rem}
+.audit-history button:disabled {opacity:.5}
+.audit-history :focus-visible {outline:3px solid #186149;outline-offset:3px}
+.audit-history {max-width:72rem;margin:0}
+.audit-history article {border-color:#e5e7eb;border-radius:.375rem;box-shadow:0 1px 2px #0000000d}
+.audit-history summary {width:fit-content;margin-top:.65rem}
+.audit-history h3 {color:#1f2937}
+.audit-history footer {flex-wrap:wrap;gap:.5rem}
+.audit-history pre {min-width:0}
+.audit-history .activity-row {display:grid;grid-template-columns:minmax(8rem,1fr) minmax(12rem,2fr) auto;gap:1rem;align-items:baseline;overflow-wrap:anywhere}
+.audit-history .activity-row h3 {text-transform:none}
+.activity-row time {font-size:.85rem;color:#495950}
+@media(max-width:800px){.audit-history .activity-row{grid-template-columns:1fr;gap:.35rem}}
