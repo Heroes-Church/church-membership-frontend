@@ -5,7 +5,7 @@ import ChurchBrand from '../common/ChurchBrand';
 import { adminNavigationSections } from './adminNavigation';
 
 const AdminSidebar = ({ user }) => {
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(() => window.matchMedia('(max-width: 639px)').matches);
   const [collapsedSections, setCollapsedSections] = useState({});
   const userName = user?.name || 'Administrator';
   const initials = userName
