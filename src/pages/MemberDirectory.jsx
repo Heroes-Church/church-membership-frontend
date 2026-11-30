@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Skeleton from '../components/common/Skeleton';
-
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
-).replace(/\/$/, '');
+import { ApiError, apiRequest, getToken } from '../services/api';
 
 const MemberDirectorySkeleton = () => (
   <div aria-busy="true" className="overflow-x-auto">
@@ -46,49 +43,32 @@ const MemberDirectory = () => {
       setErrorMessage('');
 
       try {
-        const token = localStorage.getItem('token');
+        const token = getToken();
 
         if (!token) {
           throw new Error('Please sign in to view the member directory.');
         }
 
-        const response = await fetch(
-          `${API_BASE_URL}/api/v1/members?page=${page}`,
-          {
-            headers: {
-              Accept: 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
-
         let result;
 
         try {
-          result = await response.json();
-        } catch {
-          throw new Error(
-            'The server did not return JSON. Check that the Laravel API is running.'
-          );
-        }
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            throw new Error('Your sign-in has expired. Please sign in again.');
-          }
-
-          if (response.status === 403) {
+          result = await apiRequest(`/api/v1/members?page=${page}`, { token });
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 401) {
             throw new Error(
-              'Your account does not have permission to view members.'
+              'Your sign-in has expired. Please sign in again.',
+              { cause: error }
             );
           }
 
-          const validationMessage = Object.values(result.errors || {}).flat()[0];
-          throw new Error(
-            validationMessage ||
-              result.message ||
-              'Could not load the member directory.'
-          );
+          if (error instanceof ApiError && error.status === 403) {
+            throw new Error(
+              'Your account does not have permission to view members.',
+              { cause: error }
+            );
+          }
+
+          throw error;
         }
 
         if (isMounted) {

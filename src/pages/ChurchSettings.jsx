@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import { getJson } from '../services/api';
+import { useState } from 'react';
 import Skeleton from '../components/common/Skeleton';
 import Spinner from '../components/common/Spinner';
 import {
@@ -7,25 +6,7 @@ import {
   GeneralInfoTab,
   SettingsPlaceholderTab,
 } from '../components/settings/ChurchSettingsTabs';
-
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
-).replace(/\/$/, '');
-
-const initialForm = {
-  name: '',
-  description: '',
-  contact_email: '',
-  contact_phone: '',
-  address: '',
-  primary_color: '#027d6e',
-  secondary_color: '#E6F0EC',
-};
-
-const assetNames = ['logo', 'icon', 'banner'];
-const initialAssetFiles = { logo: null, icon: null, banner: null };
-const initialRemovedAssets = { logo: false, icon: false, banner: false };
-const isValidHexColor = (value) => /^#[0-9a-f]{6}$/i.test(value);
+import { useChurchSettings } from '../hooks/useChurchSettings';
 
 const tabs = [
   { id: 'general', label: 'General Info' },
@@ -34,54 +15,6 @@ const tabs = [
   { id: 'security', label: 'Security' },
   { id: 'accounts', label: 'Accounts' },
 ];
-
-const normalizeSettings = (settings, fallback = initialForm) => {
-  const normalized = Object.fromEntries(
-    Object.keys(initialForm).map((key) => [
-      key,
-      typeof settings?.[key] === 'string' ? settings[key] : fallback[key],
-    ])
-  );
-
-  normalized.primary_color = isValidHexColor(normalized.primary_color)
-    ? normalized.primary_color
-    : initialForm.primary_color;
-  normalized.secondary_color = isValidHexColor(normalized.secondary_color)
-    ? normalized.secondary_color
-    : initialForm.secondary_color;
-
-  return normalized;
-};
-
-async function apiRequest(path, { token, ...options } = {}) {
-  const headers = {
-    Accept: 'application/json',
-    ...options.headers,
-  };
-
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-
-  if (options.body && !(options.body instanceof FormData)) {
-    headers['Content-Type'] = 'application/json';
-  }
-
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers,
-  });
-  const data = await response.json();
-
-  if (!response.ok) {
-    const validationMessage = Object.values(data.errors || {}).flat()[0];
-    throw new Error(
-      validationMessage || data.message || 'The request failed.'
-    );
-  }
-
-  return data;
-}
 
 const ChurchSettingsSkeleton = () => (
   <section aria-busy="true" className="mx-auto max-w-5xl">
@@ -107,275 +40,26 @@ const ChurchSettingsSkeleton = () => (
 
 const ChurchSettings = () => {
   const [activeTab, setActiveTab] = useState('general');
-  const [form, setForm] = useState(initialForm);
-  const [savedForm, setSavedForm] = useState(initialForm);
-  const [token, setToken] = useState('');
-  const [assetUrls, setAssetUrls] = useState(initialAssetFiles);
-  const [localAssetPreviewUrls, setLocalAssetPreviewUrls] =
-    useState(initialAssetFiles);
-  const [assetFiles, setAssetFiles] = useState(initialAssetFiles);
-  const [removedAssets, setRemovedAssets] = useState(initialRemovedAssets);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
-  const logoInputRef = useRef(null);
-  const iconInputRef = useRef(null);
-  const bannerInputRef = useRef(null);
-  const localAssetPreviewRefs = useRef(initialAssetFiles);
-  const assetInputRefs = {
-    logo: logoInputRef,
-    icon: iconInputRef,
-    banner: bannerInputRef,
-  };
-
-  useEffect(() => {
-    const loadSettings = async () => {
-      try {
-        const savedToken = localStorage.getItem('token');
-
-        if (!savedToken) {
-          throw new Error('Sign in to open the settings.');
-        }
-
-        const meResponse = await getJson('/api/v1/auth/me', {
-          token: savedToken,
-        });
-
-        if (!meResponse.user?.roles?.includes('Admin')) {
-          throw new Error('Only admins can edit church settings.');
-        }
-
-        const settingsResponse = await getJson('/api/v1/church-settings', {
-          token: savedToken,
-        });
-        const settings = normalizeSettings(settingsResponse.data);
-
-        setToken(savedToken);
-        setIsAdmin(true);
-        setForm(settings);
-        setSavedForm(settings);
-        setAssetUrls({
-          logo: settingsResponse.data.logo_url || null,
-          icon: settingsResponse.data.icon_url || null,
-          banner: settingsResponse.data.banner_url || null,
-        });
-      } catch (error) {
-        setErrorMessage(
-          error instanceof Error ? error.message : 'Unable to load settings.'
-        );
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    void loadSettings();
-  }, []);
-
-  useEffect(
-    () => () => {
-      Object.values(localAssetPreviewRefs.current).forEach((previewUrl) => {
-        if (previewUrl) {
-          URL.revokeObjectURL(previewUrl);
-        }
-      });
-    },
-    []
-  );
-
-  const isDirty =
-    JSON.stringify(form) !== JSON.stringify(savedForm) ||
-    Object.values(assetFiles).some(Boolean) ||
-    Object.values(removedAssets).some(Boolean);
-  const areColorsValid =
-    isValidHexColor(form.primary_color) &&
-    isValidHexColor(form.secondary_color);
-
-  const handleChange = (event) => {
-    const { name, value } = event.target;
-    setForm((current) => ({ ...current, [name]: value }));
-    setErrorMessage('');
-    setSuccessMessage('');
-  };
-
-  const handleColorChange = (name, value) => {
-    setForm((current) => ({ ...current, [name]: value }));
-    setErrorMessage('');
-    setSuccessMessage('');
-  };
-
-  const clearAssetPreview = (asset) => {
-    const previewUrl = localAssetPreviewRefs.current[asset];
-
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
-    }
-
-    localAssetPreviewRefs.current = {
-      ...localAssetPreviewRefs.current,
-      [asset]: null,
-    };
-    setLocalAssetPreviewUrls((current) => ({ ...current, [asset]: null }));
-  };
-
-  const handleAssetFileChange = (asset, file) => {
-    if (!file) {
-      return;
-    }
-
-    setErrorMessage('');
-    setSuccessMessage('');
-
-    if (
-      !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
-    ) {
-      setErrorMessage('Choose a JPG, PNG, or WebP image file.');
-      clearAssetPreview(asset);
-      setAssetFiles((current) => ({ ...current, [asset]: null }));
-      if (assetInputRefs[asset].current) {
-        assetInputRefs[asset].current.value = '';
-      }
-      return;
-    }
-
-    const maxSize = asset === 'banner' ? 25 * 1024 * 1024 : 2 * 1024 * 1024;
-    if (file.size > maxSize) {
-      setErrorMessage(
-        asset === 'banner'
-          ? 'The banner must not exceed 25 MB.'
-          : 'The logo or icon must not exceed 2 MB.'
-      );
-      clearAssetPreview(asset);
-      setAssetFiles((current) => ({ ...current, [asset]: null }));
-      if (assetInputRefs[asset].current) {
-        assetInputRefs[asset].current.value = '';
-      }
-      return;
-    }
-
-    clearAssetPreview(asset);
-    const previewUrl = URL.createObjectURL(file);
-    localAssetPreviewRefs.current = {
-      ...localAssetPreviewRefs.current,
-      [asset]: previewUrl,
-    };
-    setLocalAssetPreviewUrls((current) => ({
-      ...current,
-      [asset]: previewUrl,
-    }));
-    setAssetFiles((current) => ({ ...current, [asset]: file }));
-    setRemovedAssets((current) => ({ ...current, [asset]: false }));
-  };
-
-  const handleRemoveAsset = (asset) => {
-    clearAssetPreview(asset);
-    setAssetFiles((current) => ({ ...current, [asset]: null }));
-    setRemovedAssets((current) => ({ ...current, [asset]: true }));
-    if (assetInputRefs[asset].current) {
-      assetInputRefs[asset].current.value = '';
-    }
-    setErrorMessage('');
-    setSuccessMessage('');
-  };
-
-  const handleDiscard = () => {
-    setForm(savedForm);
-    setAssetFiles(initialAssetFiles);
-    setRemovedAssets(initialRemovedAssets);
-    setErrorMessage('');
-    setSuccessMessage('');
-
-    assetNames.forEach((asset) => {
-      clearAssetPreview(asset);
-      if (assetInputRefs[asset].current) {
-        assetInputRefs[asset].current.value = '';
-      }
-    });
-  };
-
-  const handleSave = async (event) => {
-    event.preventDefault();
-    setErrorMessage('');
-    setSuccessMessage('');
-
-    if (!areColorsValid) {
-      setErrorMessage('Enter valid 6-digit hex values for both brand colors.');
-      return;
-    }
-
-    setIsSaving(true);
-
-    try {
-      const body = new FormData();
-
-      Object.entries(form).forEach(([key, value]) => {
-        body.append(key, value);
-      });
-
-      assetNames.forEach((asset) => {
-        if (assetFiles[asset]) {
-          body.append(asset, assetFiles[asset]);
-        }
-
-        if (removedAssets[asset]) {
-          body.append(`remove_${asset}`, '1');
-        }
-      });
-
-      body.append('_method', 'PATCH');
-
-      const response = await apiRequest('/api/v1/church-settings', {
-        method: 'POST',
-        token,
-        body,
-      });
-
-      if (!response.data) {
-        throw new Error('Unable to confirm that the church settings were saved.');
-      }
-
-      const settings = normalizeSettings(response.data, form);
-      const nextAssetUrls = Object.fromEntries(
-        assetNames.map((asset) => [
-          asset,
-          response.data[`${asset}_url`] ??
-            (removedAssets[asset] ? null : assetUrls[asset]),
-        ])
-      );
-
-      setForm(settings);
-      setSavedForm(settings);
-      setAssetUrls(nextAssetUrls);
-      setAssetFiles(initialAssetFiles);
-      setRemovedAssets(initialRemovedAssets);
-      setSuccessMessage('Church settings saved.');
-
-      assetNames.forEach((asset) => {
-        clearAssetPreview(asset);
-        if (assetInputRefs[asset].current) {
-          assetInputRefs[asset].current.value = '';
-        }
-      });
-
-      window.dispatchEvent(
-        new CustomEvent('church-settings-updated', {
-          detail: {
-            ...settings,
-            logo_url: nextAssetUrls.logo,
-            icon_url: nextAssetUrls.icon,
-            banner_url: nextAssetUrls.banner,
-          },
-        })
-      );
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Unable to save settings.'
-      );
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  const settings = useChurchSettings();
+  const {
+    form,
+    isAdmin,
+    isLoading,
+    isSaving,
+    errorMessage,
+    successMessage,
+    assetFiles,
+    assetInputRefs,
+    displayedAssetUrls,
+    isDirty,
+    areColorsValid,
+    handleChange,
+    handleColorChange,
+    handleAssetFileChange,
+    handleRemoveAsset,
+    handleDiscard,
+    handleSave,
+  } = settings;
 
   if (isLoading) {
     return <ChurchSettingsSkeleton />;
@@ -388,15 +72,6 @@ const ChurchSettings = () => {
       </p>
     );
   }
-
-  const displayedAssetUrls = Object.fromEntries(
-    assetNames.map((asset) => [
-      asset,
-      removedAssets[asset]
-        ? null
-        : localAssetPreviewUrls[asset] || assetUrls[asset],
-    ])
-  );
 
   const renderActiveTab = () => {
     if (activeTab === 'general') {

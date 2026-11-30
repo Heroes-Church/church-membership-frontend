@@ -4,7 +4,87 @@ const API_BASE_URL = (
 
 const pendingRequests = new Map();
 
-export const getJson = (path, { token } = {}) => {
+export class ApiError extends Error {
+  constructor(message, status, data = null) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.data = data;
+  }
+}
+
+export function getToken() {
+  return localStorage.getItem('token');
+}
+
+export function setToken(token) {
+  localStorage.setItem('token', token);
+}
+
+export function clearToken() {
+  localStorage.removeItem('token');
+}
+
+export async function apiRequest(
+  path,
+  { method = 'GET', token = getToken(), body, headers = {}, signal } = {}
+) {
+  const requestHeaders = {
+    Accept: 'application/json',
+    ...headers,
+  };
+
+  const isFormData =
+    typeof FormData !== 'undefined' && body instanceof FormData;
+
+  if (body !== undefined && !isFormData && !requestHeaders['Content-Type']) {
+    requestHeaders['Content-Type'] = 'application/json';
+  }
+
+  if (token) {
+    requestHeaders.Authorization = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method,
+    headers: requestHeaders,
+    body:
+      body === undefined || isFormData
+        ? body
+        : JSON.stringify(body),
+    signal,
+  });
+
+  let data = null;
+  const contentType = response.headers.get('content-type') || '';
+  const isJson =
+    contentType.includes('application/json') || contentType.includes('+json');
+
+  if (response.status !== 204 && isJson) {
+    data = await response.json();
+  }
+
+  if (!response.ok) {
+    const validationMessage = Object.values(data?.errors || {}).flat()[0];
+    const message =
+      validationMessage ||
+      data?.message ||
+      `The request failed (${response.status}).`;
+
+    throw new ApiError(message, response.status, data);
+  }
+
+  if (response.status !== 204 && !isJson) {
+    throw new ApiError(
+      'The server returned a response that was not JSON.',
+      response.status
+    );
+  }
+
+  return data;
+}
+
+export function getJson(path, { token = getToken(), ...options } = {}) {
   const requestKey = `${token || ''}:${path}`;
   const pendingRequest = pendingRequests.get(requestKey);
 
@@ -12,26 +92,14 @@ export const getJson = (path, { token } = {}) => {
     return pendingRequest;
   }
 
-  const headers = { Accept: 'application/json' };
-
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-
-  const request = fetch(`${API_BASE_URL}${path}`, { headers })
-    .then(async (response) => {
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'The request could not be completed.');
-      }
-
-      return data;
-    })
-    .finally(() => {
-      pendingRequests.delete(requestKey);
-    });
+  const request = apiRequest(path, {
+    ...options,
+    method: 'GET',
+    token,
+  }).finally(() => {
+    pendingRequests.delete(requestKey);
+  });
 
   pendingRequests.set(requestKey, request);
   return request;
-};
+}

@@ -1,27 +1,6 @@
 import { useEffect, useState } from 'react';
 import NewcomersBoard from '../components/admin/NewcomersBoard';
-
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
-).replace(/\/$/, '');
-
-async function apiRequest(path, token) {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    headers: {
-      Accept: 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    const validationMessage = Object.values(data.errors || {}).flat()[0];
-    throw new Error(validationMessage || data.message || 'The request failed.');
-  }
-
-  return data;
-}
+import { apiRequest, getToken } from '../services/api';
 
 export default function AdminMembers() {
   const [newcomers, setNewcomers] = useState([]);
@@ -34,7 +13,7 @@ export default function AdminMembers() {
 
     async function loadNewcomers() {
       try {
-        const token = localStorage.getItem('token');
+        const token = getToken();
 
         if (!token) {
           throw new Error('Sign in as an admin to view newcomers.');

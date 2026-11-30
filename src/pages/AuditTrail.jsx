@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
+import { ApiError, apiRequest, getToken } from '../services/api';
 import './AuditTrail.css';
 
-const base = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '');
 const label = value => String(value).replace(/[._]/g, ' ');
 const actions = {
   'auth.login': 'Signed in', 'auth.logout': 'Signed out', 'auth.login_failed': 'Sign-in attempt failed',
@@ -38,36 +38,110 @@ function EventRow({ entry }) {
   </article>;
 }
 function Entries({ page, navigate }) {
-  const [result, setResult] = useState(null);
+  const [requestState, setRequestState] = useState(null);
   const [attempt, setAttempt] = useState(0);
-  const token = localStorage.getItem('token');
+  const token = getToken();
+
   useEffect(() => {
+    if (!token) {
+      return undefined;
+    }
+
+    let isMounted = true;
     const controller = new AbortController();
+
     async function load() {
       try {
-        const response = await fetch(base + '/api/v1/audit-logs?page=' + page, {
-          headers: { Accept: 'application/json', Authorization: 'Bearer ' + token }, signal: controller.signal,
+        const data = await apiRequest(`/api/v1/audit-logs?page=${page}`, {
+          token,
+          signal: controller.signal,
         });
-        const data = response.ok ? await response.json() : null;
-        if (!controller.signal.aborted) setResult({ status: response.status, data });
-      } catch {
-        if (!controller.signal.aborted) setResult({ status: 0 });
+
+        if (!Array.isArray(data?.data)) {
+          throw new Error('The server returned audit data in an unexpected format.');
+        }
+
+        if (isMounted) {
+          setRequestState({ page, data });
+        }
+      } catch (error) {
+        if (!isMounted || controller.signal.aborted) {
+          return;
+        }
+
+        let errorMessage;
+
+        if (error instanceof ApiError && error.status === 401) {
+          errorMessage = 'Your sign-in has expired. Please sign in again.';
+        } else if (error instanceof ApiError && error.status === 403) {
+          errorMessage = 'Administrator access is required.';
+        } else if (error instanceof ApiError && error.status === 404) {
+          errorMessage =
+            'The audit log endpoint is not available in the backend yet.'
+        } else if (error instanceof TypeError) {
+          errorMessage =
+            'Could not connect to the server. Check that the backend is running.'
+        } else {
+          errorMessage =
+            error instanceof Error
+              ? error.message
+              : 'Unable to load audit entries.';
+        }
+
+        setRequestState({ page, errorMessage });
       }
     }
-    if (token) load();
-    return () => controller.abort();
+
+    void load();
+
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
   }, [page, attempt, token]);
-  if (!token || result?.status === 401) return <p><Link to="/">Sign in</Link> to view the audit trail.</p>;
-  if (!result) return <p role="status">Loading audit entries…</p>;
-  if (result.status === 403) return <p>Administrator access is required.</p>;
-  if (!Array.isArray(result.data?.data)) return <p role="alert">Audit entries could not be loaded. <button onClick={() => { setResult(null); setAttempt(attempt + 1); }}>Try again</button></p>;
-  const { data, current_page, last_page } = result.data;
+
+  if (!token) {
+    return (
+      <p>
+        <Link to="/">Sign in</Link> to view the audit trail.
+      </p>
+    );
+  }
+
+  if (!requestState || requestState.page !== page) {
+    return <p role="status">Loading audit entries…</p>;
+  }
+
+  if (requestState.errorMessage) {
+    return (
+      <div role="alert">
+        <p>{requestState.errorMessage}</p>
+        {requestState.errorMessage.includes('sign in') ? (
+          <Link to="/">Go to sign in</Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setRequestState(null);
+              setAttempt((current) => current + 1);
+            }}
+          >
+            Try again
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  const { data, current_page: currentPage, last_page: lastPage } =
+    requestState.data;
+
   return <>
     {data.length === 0 && <p>No audit entries recorded on this page.</p>}
     {data.map(entry => <EventRow key={entry.id} entry={entry} />)}
-    <footer><button disabled={page <= 1} onClick={() => navigate(page - 1)}>Previous</button>
-      <span>Page {current_page} of {last_page}</span>
-      <button disabled={page >= last_page} onClick={() => navigate(page + 1)}>Next</button></footer>
+    <footer><button type="button" disabled={currentPage <= 1} onClick={() => navigate(currentPage - 1)}>Previous</button>
+      <span>Page {currentPage} of {lastPage}</span>
+      <button type="button" disabled={currentPage >= lastPage} onClick={() => navigate(currentPage + 1)}>Next</button></footer>
   </>;
 }
 export default function AuditTrail() {
@@ -77,5 +151,5 @@ export default function AuditTrail() {
   if (!currentUser) return <p role="alert">Unable to verify your account. <Link to="/">Sign in</Link></p>;
   if (!currentUser.roles?.includes('Admin')) return <p role="alert">Administrator access is required.</p>;
   return <section className="audit-history" aria-label="Audit trail"><h2>Account and administrative activity</h2>
-    <Entries key={page} page={page} navigate={setPage} /></section>;
+    <Entries page={page} navigate={setPage} /></section>;
 }
