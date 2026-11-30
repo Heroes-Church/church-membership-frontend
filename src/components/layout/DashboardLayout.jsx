@@ -24,7 +24,7 @@ const DashboardLayout = () => {
       try {
         const data = await getJson('/api/v1/auth/me', { token });
 
-        setCurrentUser(data.user || null);
+        setCurrentUser(data.user ? { ...data.user, canViewMembers: data.can_view_members } : null);
         setNavigationError('');
         setIsLoadingCurrentUser(false);
       } catch (error) {
@@ -43,13 +43,14 @@ const DashboardLayout = () => {
 
   const isAdmin = currentUser?.roles?.includes('Admin') || false;
   const canViewMembers =
-    isAdmin || currentUser?.roles?.includes('Leader') || false;
+    isAdmin || currentUser?.canViewMembers || currentUser?.roles?.includes('Leader') || false;
 
   const pageTitles = {
     '/dashboard': 'Dashboard',
     '/members': 'Members',
     '/admin/members': 'Newcomers',
     '/admin/audit-logs': 'Audit Logs',
+    '/admin/access': 'Roles & Permissions',
     '/settings': 'Settings',
   };
   const pageTitle =
@@ -110,13 +111,13 @@ const DashboardLayout = () => {
       )}
 
       <div className="flex flex-1 flex-col overflow-hidden">
-        <header className="z-10 flex h-16 items-center justify-between border-b border-gray-200 bg-white px-8 shadow-sm">
+        <header className="z-10 flex h-16 items-center justify-between border-b border-gray-200 bg-white px-4 shadow-sm sm:px-8">
           <h1 className="text-xl font-semibold capitalize text-gray-800">
             {pageTitle}
           </h1>
         </header>
 
-        <main className="thin-scrollbar flex-1 overflow-x-hidden overflow-y-auto p-8">
+        <main className="thin-scrollbar flex-1 overflow-x-hidden overflow-y-auto px-3 py-5 sm:p-8">
           <Outlet context={{ currentUser, isLoadingCurrentUser }} />
         </main>
       </div>

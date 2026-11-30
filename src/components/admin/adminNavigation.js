@@ -54,7 +54,7 @@ export const adminNavigationSections = [
   {
     title: 'System',
     items: [
-      { label: 'Roles & Permission', to: null, icon: ShieldCheck },
+      { label: 'Roles & Permissions', to: '/admin/access', icon: ShieldCheck },
       { label: 'Audit Logs', to: '/admin/audit-logs', icon: ScrollText },
       { label: 'Church Settings', to: '/settings', icon: Settings },
     ],

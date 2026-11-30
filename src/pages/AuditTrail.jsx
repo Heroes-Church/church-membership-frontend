@@ -10,6 +10,9 @@ const actions = {
   'attendance.opened': 'Opened attendance', 'attendance.closed': 'Closed attendance',
   'attendance.checked_in': 'Checked in a member', 'family.attached': 'Added a member to a family',
   'family.detached': 'Removed a member from a family', 'user.role_changed': 'Changed an account role',
+  'user.permissions_changed': 'Changed an account’s direct permissions',
+  'rbac.role_created': 'Created a role', 'rbac.role_updated': 'Changed a role’s permissions',
+  'rbac.permission_created': 'Created a permission',
   'church.settings_updated': 'Updated church settings',
 };
 const explanations = {
