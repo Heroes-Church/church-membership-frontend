@@ -24,7 +24,10 @@ const DashboardLayout = () => {
       try {
         const data = await getJson('/api/v1/auth/me', { token });
 
-        setCurrentUser(data.user ? { ...data.user, canViewMembers: data.can_view_members } : null);
+        setCurrentUser(data.user ? {
+          ...data.user,
+          effectivePermissions: Array.isArray(data.effective_permissions) ? data.effective_permissions : [],
+        } : null);
         setNavigationError('');
         setIsLoadingCurrentUser(false);
       } catch (error) {
@@ -42,13 +45,14 @@ const DashboardLayout = () => {
   }, []);
 
   const isAdmin = currentUser?.roles?.includes('Admin') || false;
-  const canViewMembers =
-    isAdmin || currentUser?.canViewMembers || currentUser?.roles?.includes('Leader') || false;
+  const canViewMembers = currentUser?.effectivePermissions.includes('members.view');
+  const canManageMembers = canViewMembers || currentUser?.effectivePermissions.includes('members.create');
 
   const pageTitles = {
     '/dashboard': 'Dashboard',
     '/members': 'Members',
-    '/admin/members': 'Newcomers',
+    '/admin/members': 'Member Management',
+    '/admin/attendance': 'Attendance',
     '/admin/audit-logs': 'Audit Logs',
     '/admin/access': 'Roles & Permissions',
     '/settings': 'Settings',
@@ -85,19 +89,19 @@ const DashboardLayout = () => {
               Dashboard
             </Link>
 
-            {canViewMembers && (
+            {canManageMembers && (
               <Link
-                to="/members"
+                to="/admin/members"
                 aria-current={
-                  location.pathname === '/members' ? 'page' : undefined
+                  location.pathname === '/admin/members' ? 'page' : undefined
                 }
                 className={`block rounded-md p-3 font-medium transition-colors ${
-                  location.pathname === '/members'
+                  location.pathname === '/admin/members'
                     ? 'bg-heroes-light text-heroes-green'
                     : 'text-gray-600 hover:bg-gray-100'
                 }`}
               >
-                Member Directory
+                Member Management
               </Link>
             )}
 

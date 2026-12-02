@@ -1,4 +1,10 @@
 const actions = {
+  'member-follow-ups.view-status': ['Member follow-up', 'View attendance and follow-up status'],
+  'member-follow-ups.view-details': ['Member follow-up', 'View follow-up case details'],
+  'member-follow-ups.manage-assigned': ['Member follow-up', 'Manage assigned follow-up cases'],
+  'member-follow-ups.manage-all': ['Member follow-up', 'Manage all church follow-up cases'],
+  'member-follow-ups.manage-coverage': ['Member follow-up', 'Certify attendance coverage'],
+  'membership-status.review': ['Member follow-up', 'Review referred follow-up cases'],
   'GET api/v1/members': ['Members', 'View the member directory'],
   'GET api/v1/members/{user}': ['Members', 'Open a profile in the member directory'],
   'PATCH api/v1/members/{user}': ['Members', 'Edit member profiles'],

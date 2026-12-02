@@ -127,7 +127,11 @@ const AdminSidebar = ({ user }) => {
                 hidden={Boolean(section.title && collapsedSections[section.title])}
                 className="space-y-1"
               >
-                {section.items.map(({ label, to, icon: Icon }) => (
+                {section.items.filter(({ to }) => to !== '/admin/members' ||
+                  user?.effectivePermissions?.some((permission) =>
+                    permission === 'members.view' || permission === 'members.create'
+                  )
+                ).map(({ label, to, icon: Icon }) => (
                   <li key={label}>
                     {to ? (
                       <NavLink
