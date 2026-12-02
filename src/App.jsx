@@ -9,6 +9,7 @@ import MemberDirectory from './pages/MemberDirectory';
 import AdminMembers from './pages/AdminMembers';
 import AuditTrail from './pages/AuditTrail';
 import AccessManagement from './pages/AccessManagement';
+import AdminAttendance from './pages/AdminAttendance';
 import DashboardLayout from './components/layout/DashboardLayout';
 
 function App() {
@@ -24,6 +25,7 @@ function App() {
           <Route path="/settings" element={<ChurchSettings />} />
           <Route path="/members" element={<MemberDirectory />} />
           <Route path="/admin/members" element={<AdminMembers />} />
+          <Route path="/admin/attendance" element={<AdminAttendance />} />
           <Route path="/admin/audit-logs" element={<AuditTrail />} />
           <Route path="/admin/access" element={<AccessManagement />} />
         </Route>

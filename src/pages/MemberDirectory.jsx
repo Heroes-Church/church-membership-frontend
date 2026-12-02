@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
+import MemberDirectoryPanel from '../components/admin/MemberDirectoryPanel';
 import Skeleton from '../components/common/Skeleton';
 import { ApiError, apiRequest, getToken } from '../services/api';
 
@@ -212,4 +213,17 @@ const MemberDirectory = () => {
   );
 };
 
-export default MemberDirectory;
+export default function MemberDirectoryPage() {
+  const { currentUser, isLoadingCurrentUser } = useOutletContext();
+  const permissions = currentUser?.effectivePermissions ?? [];
+
+  if (isLoadingCurrentUser) {
+    return <p role="status" className="text-sm text-gray-500">Checking member access…</p>;
+  }
+
+  if (permissions.includes('members.view') || permissions.includes('members.create')) {
+    return <MemberDirectoryPanel permissions={permissions} currentUserId={currentUser.id} />;
+  }
+
+  return <MemberDirectory />;
+}
