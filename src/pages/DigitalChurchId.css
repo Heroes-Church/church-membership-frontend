@@ -1,0 +1,27 @@
+@media print {
+  body:has(.print-id-card) #root :not(:has(.print-id-card), .print-id-card, .print-id-card *) {
+    display: none !important;
+  }
+
+  body:has(.print-id-card),
+  #root:has(.print-id-card),
+  #root :has(.print-id-card) {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    width: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: white !important;
+    border: 0 !important;
+  }
+
+  .print-id-card {
+    margin: 0 auto !important;
+    width: 85mm !important;
+    break-inside: avoid;
+    box-shadow: none !important;
+    print-color-adjust: exact;
+  }
+}

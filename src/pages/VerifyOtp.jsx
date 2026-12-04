@@ -1,3 +1,4 @@
+import { setToken } from '../services/api';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Button from '../components/common/Button';
@@ -134,7 +135,7 @@ const VerifyOtp = () => {
         throw new Error('The server response did not include a sign-in token.');
       }
 
-      localStorage.setItem('token', data.token);
+      setToken(data.token);
       navigate('/dashboard');
     } catch (error) {
       setErrorMessage(

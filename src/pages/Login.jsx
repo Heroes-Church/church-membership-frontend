@@ -1,11 +1,13 @@
+import { setToken } from '../services/api';
 import { useState } from 'react';
 import Input from '../components/common/Input';
 import Button from '../components/common/Button';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AuthLayout from '../components/layout/AuthLayout';
 
 const Login = () => {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
@@ -40,7 +42,7 @@ const Login = () => {
         throw new Error('The server response did not include an authentication token.');
       }
 
-      localStorage.setItem('token', data.token);
+      setToken(data.token);
       navigate('/dashboard');
     } catch (error) {
       console.error('Login error:', error);
@@ -126,6 +128,12 @@ const Login = () => {
           </button>
         </div>
 
+        {state?.logoutUnconfirmed && (
+          <p className="mb-4 text-sm text-gray-600" role="status">
+            This browser was signed out. The server could not confirm logout.
+          </p>
+        )}
+
         {infoMessage && (
           <p className="mb-4 text-sm text-gray-600" role="status">
             {infoMessage}
@@ -164,6 +172,7 @@ const Login = () => {
           Create New Member Account
         </Button>
       </div>
+      <p className="mt-4 text-center text-sm"><Link className="text-emerald-800 underline" to="/activate-visitor">Activate Visitor Account</Link></p>
 
       <p className="mt-5 text-center text-xs text-gray-400">
         © {new Date().getFullYear()}

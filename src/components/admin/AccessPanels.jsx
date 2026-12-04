@@ -134,7 +134,7 @@ export function MembersPanel({ data, busy, save, goToTab }) {
             </div>
           </header>
 
-          <div className="access-editor-group">
+          {data.standard_roles.length > 0 && <div className="access-editor-group">
             <label className="access-label" htmlFor="member-main-role">Main role</label>
             <p className="access-muted" id="member-main-role-help">
               {member.standard_roles.length > 1
@@ -158,7 +158,7 @@ export function MembersPanel({ data, busy, save, goToTab }) {
                 onChange={event => edit({ membership_class_attended: event.target.checked })} />
               <span>I confirm that this person attended the membership class.</span>
             </label>}
-          </div>
+          </div>}
 
           <div className="access-editor-group">
             <GroupHeading title="Custom roles" description="Each role grants a set of permissions. You can assign more than one." />
@@ -242,17 +242,22 @@ export function RolesPanel({ data, busy, create, save, goToTab }) {
     <div className="access-stack">
       <section className="access-card" aria-label="Role permissions editor">
         {role ? <form onSubmit={updateRole}>
-          <fieldset className="access-editor" disabled={busy}>
+          <fieldset className="access-editor" disabled={busy || role.editable === false}>
             <header className="access-editor-title">
               <span className="access-icon"><ShieldCheck aria-hidden="true" size={20} /></span>
               <div>
                 <h3>{role.label}</h3>
                 <p className="access-muted">Changes apply to everyone assigned this role.</p>
+                {role.editable === false && <p className="access-muted">This role is outside your editing permissions.</p>}
+                {role.additions_allowed === false && <p className="access-muted">New permissions require a separate role. This role is assigned to a ministry or your account.</p>}
               </div>
             </header>
             <div className="access-editor-group">
               <GroupHeading title="Role permissions" description="Choose the actions this role can use." />
-              {data.permissions.length ? <Choices items={data.permissions.map(getPermissionChoice)} selected={selected}
+              {data.permissions.length ? <Choices items={data.permissions.map(permission => ({
+                ...getPermissionChoice(permission),
+                disabled: role.additions_allowed === false && !current.includes(permission.id),
+              }))} selected={selected}
                 onToggle={(id, checked) => setDrafts(currentDrafts => ({
                   ...currentDrafts,
                   [roleId]: toggle(selected, id, checked),

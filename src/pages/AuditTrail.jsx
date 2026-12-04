@@ -152,7 +152,7 @@ export default function AuditTrail() {
   const { currentUser, isLoadingCurrentUser } = useOutletContext();
   if (isLoadingCurrentUser) return <p role="status">Checking access…</p>;
   if (!currentUser) return <p role="alert">Unable to verify your account. <Link to="/">Sign in</Link></p>;
-  if (!currentUser.roles?.includes('Admin')) return <p role="alert">Administrator access is required.</p>;
+  if (currentUser.modules.audit !== true) return <p role="alert">Administrator access is required.</p>;
   return <section className="audit-history" aria-label="Audit trail"><h2>Account and administrative activity</h2>
     <Entries page={page} navigate={setPage} /></section>;
 }

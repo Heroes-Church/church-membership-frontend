@@ -1,5 +1,5 @@
 const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+  import.meta.env?.VITE_API_BASE_URL || 'http://localhost:8000'
 ).replace(/\/$/, '');
 
 const pendingRequests = new Map();
@@ -19,10 +19,12 @@ export function getToken() {
 
 export function setToken(token) {
   localStorage.setItem('token', token);
+  window.dispatchEvent(new Event('heroes-session-changed'));
 }
 
 export function clearToken() {
   localStorage.removeItem('token');
+  window.dispatchEvent(new Event('heroes-session-changed'));
 }
 
 export async function apiRequest(
@@ -54,6 +56,13 @@ export async function apiRequest(
         : JSON.stringify(body),
     signal,
   });
+
+  if (token && token === getToken()) {
+    if (response.status === 401) clearToken();
+    if (response.status === 403 && path !== '/api/v1/auth/me') {
+      window.dispatchEvent(new Event('heroes-access-denied'));
+    }
+  }
 
   let data = null;
   const contentType = response.headers.get('content-type') || '';

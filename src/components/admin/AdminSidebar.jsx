@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { ChevronDown, ChevronLeft } from 'lucide-react';
 import ChurchBrand from '../common/ChurchBrand';
+import { permitsRoute } from '../../services/authorization';
 import { adminNavigationSections } from './adminNavigation';
 
 const AdminSidebar = ({ user }) => {
@@ -32,11 +33,16 @@ const AdminSidebar = ({ user }) => {
       </div>
 
       <div className="relative z-30 flex h-12 shrink-0 items-center justify-center border-b border-gray-100">
-        <div
-          className={`flex w-full items-center ${
+        <NavLink
+          to="/account/link-requests"
+          aria-label="My Account"
+          title={isCollapsed ? 'My Account' : undefined}
+          className={({ isActive }) => `flex h-full w-full items-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-heroes-green ${
+            isActive ? 'bg-heroes-light' : 'hover:bg-gray-50'
+          } ${
             isCollapsed
               ? 'justify-center'
-              : 'gap-1 pl-9 pr-8'
+              : 'gap-2 pl-5 pr-5'
           }`}
         >
           {user?.avatar_url ? (
@@ -55,11 +61,12 @@ const AdminSidebar = ({ user }) => {
           )}
 
           {!isCollapsed && (
-            <span className="whitespace-nowrap text-left text-[10.5px] font-medium text-gray-700">
-              {userName}
+            <span className="min-w-0 text-left">
+              <span className="block text-xs font-semibold text-heroes-green">My Account</span>
+              <span className="block truncate text-[10.5px] text-gray-700">{userName}</span>
             </span>
           )}
-        </div>
+        </NavLink>
 
         <button
           type="button"
@@ -127,16 +134,12 @@ const AdminSidebar = ({ user }) => {
                 hidden={Boolean(section.title && collapsedSections[section.title])}
                 className="space-y-1"
               >
-                {section.items.filter(({ to }) => to !== '/admin/members' ||
-                  user?.effectivePermissions?.some((permission) =>
-                    permission === 'members.view' || permission === 'members.create'
-                  )
-                ).map(({ label, to, icon: Icon }) => (
+                {section.items.filter(({ to }) => !to || permitsRoute(user, to)).map(({ label, to, icon: Icon }) => (
                   <li key={label}>
                     {to ? (
                       <NavLink
                         to={to}
-                        end
+                        end={to !== '/admin/ministries'}
                         title={isCollapsed ? label : undefined}
                         className={({ isActive }) =>
                           `flex h-6 min-h-6 items-center rounded-md text-[10.5px] leading-none transition-colors ${

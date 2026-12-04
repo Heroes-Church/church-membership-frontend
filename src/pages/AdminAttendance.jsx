@@ -60,6 +60,11 @@ function AttendanceSkeleton() {
 
 export default function AdminAttendance() {
   const { currentUser, isLoadingCurrentUser } = useOutletContext();
+  const permissions = currentUser?.effectivePermissions ?? [];
+  const canView = permissions.includes('attendance.sessions.view');
+  const canManage = permissions.includes('attendance.sessions.manage');
+  const canReport = permissions.includes('attendance.reports.view');
+  const canCheckIn = currentUser?.modules.attendance_member_picker === true;
   const [sessions, setSessions] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [selectedSession, setSelectedSession] = useState(null);
@@ -85,7 +90,7 @@ export default function AdminAttendance() {
   const checkInLocks = useRef(new Set());
 
   useEffect(() => {
-    if (isLoadingCurrentUser || !currentUser) return;
+    if (!canView) return;
     let active = true;
 
     async function loadSessions() {
@@ -109,10 +114,10 @@ export default function AdminAttendance() {
 
     void loadSessions();
     return () => { active = false; };
-  }, [attempt, currentUser, isLoadingCurrentUser, sessionPage]);
+  }, [attempt, canView, sessionPage]);
 
   useEffect(() => {
-    if (!selectedId) return;
+    if (!canReport || !selectedId) return;
 
     let active = true;
     async function loadSessionData() {
@@ -139,9 +144,10 @@ export default function AdminAttendance() {
 
     void loadSessionData();
     return () => { active = false; };
-  }, [selectedId, recordPage]);
+  }, [canReport, selectedId, recordPage]);
 
   useEffect(() => {
+    if (!canCheckIn) return;
     let active = true;
     async function loadMembers() {
       setMembersLoading(true);
@@ -158,7 +164,7 @@ export default function AdminAttendance() {
     }
     void loadMembers();
     return () => { active = false; };
-  }, [attempt, memberPage]);
+  }, [attempt, canCheckIn, memberPage]);
 
   const checkedInIds = useMemo(() => new Set(records.map(recordUserId).filter((id) => id != null)), [records]);
   const filteredMembers = useMemo(() => {
@@ -187,7 +193,7 @@ export default function AdminAttendance() {
   }
 
   async function refreshSelectedSession() {
-    if (!selectedId) return;
+    if (!canReport || !selectedId) return;
     setRecordsLoading(true);
     try {
       const response = await listAttendanceRecords(selectedId, recordPage);
@@ -280,6 +286,8 @@ export default function AdminAttendance() {
 
   return (
     <div className="space-y-5">
+      {currentUser.modules.attendance_kiosk === true &&
+        <Link to="/admin/attendance/kiosk" className="inline-block rounded-lg bg-[#007F73] px-4 py-3 font-semibold text-white">Open Attendance Kiosk</Link>}
       {error && (
         <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
           <CircleAlert aria-hidden="true" size={18} className="mt-0.5 shrink-0" />
@@ -311,16 +319,16 @@ export default function AdminAttendance() {
           <section className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm" aria-labelledby="sessions-title">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h2 id="sessions-title" className="text-base font-semibold text-gray-800">Attendance Sessions</h2><p className="mt-1 text-xs text-gray-500">View, create, and close attendance sessions.</p></div>
-              {isOpen && <button type="button" disabled={mutating} onClick={() => setCloseConfirm(true)} className="inline-flex items-center gap-2 rounded-md border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"><LockKeyhole size={16} />Close session</button>}
+              {canManage && isOpen && <button type="button" disabled={mutating} onClick={() => setCloseConfirm(true)} className="inline-flex items-center gap-2 rounded-md border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"><LockKeyhole size={16} />Close session</button>}
             </div>
 
-            <form onSubmit={handleCreateSession} className="mt-4 flex flex-col gap-2 sm:flex-row">
+            {canManage && <form onSubmit={handleCreateSession} className="mt-4 flex flex-col gap-2 sm:flex-row">
               <label className="sr-only" htmlFor="session-title">New session title</label>
               <input id="session-title" value={newTitle} onChange={(event) => setNewTitle(event.target.value)} maxLength={150} required className="min-w-0 flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-700 focus:outline-none focus:ring-1 focus:ring-emerald-700" placeholder="e.g. Sunday Worship" />
               <button type="submit" disabled={mutating || !newTitle.trim()} className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">Create open session</button>
-            </form>
+            </form>}
 
-            {loading ? <AttendanceSkeleton /> : sessions.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">No attendance sessions have been created.</p> : (
+            {canView && loading ? <AttendanceSkeleton /> : sessions.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">No attendance sessions have been created.</p> : (
               <div className="mt-4 max-h-72 space-y-2 overflow-y-auto">
                 {sessions.map((session) => (
                   <button key={session.id} type="button" onClick={() => selectSession(session)} aria-pressed={selectedId === session.id} className={`w-full rounded-md border p-3 text-left ${selectedId === session.id ? 'border-emerald-700 bg-emerald-50' : 'border-gray-200 hover:bg-gray-50'}`}>
@@ -331,7 +339,7 @@ export default function AdminAttendance() {
             )}
           </section>
 
-          <section className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm" aria-labelledby="records-title">
+          {canReport && <section className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm" aria-labelledby="records-title">
             <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="records-title" className="text-base font-semibold text-gray-800">Attendance Records</h2><p className="mt-1 text-xs text-gray-500">Records for the selected session.</p></div><button type="button" onClick={() => void refreshSelectedSession()} disabled={!selectedId || recordsLoading} className="inline-flex items-center gap-2 rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"><RefreshCw size={15} />Refresh</button></div>
             <label className="relative mt-4 block"><Search aria-hidden="true" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><span className="sr-only">Search attendance records</span><input value={recordSearch} onChange={(event) => setRecordSearch(event.target.value)} className="w-full rounded-md border border-gray-300 py-2 pl-9 pr-3 text-sm focus:border-emerald-700 focus:outline-none focus:ring-1 focus:ring-emerald-700" placeholder="Search member or check-in method" /></label>
 
@@ -340,11 +348,11 @@ export default function AdminAttendance() {
             )}
 
             {recordPagination && (recordPagination.last_page > 1) && <div className="mt-4 flex items-center justify-between text-sm"><button type="button" disabled={recordPage <= 1} onClick={() => setRecordPage((page) => page - 1)} className="rounded border px-3 py-1 disabled:opacity-40">Previous</button><span>Page {recordPagination.current_page || recordPage} of {recordPagination.last_page}</span><button type="button" disabled={recordPage >= recordPagination.last_page} onClick={() => setRecordPage((page) => page + 1)} className="rounded border px-3 py-1 disabled:opacity-40">Next</button></div>}
-          </section>
+          </section>}
         </div>
 
         <aside className="space-y-5">
-          <section className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm" aria-labelledby="checkin-title">
+          {canCheckIn && <section className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm" aria-labelledby="checkin-title">
             <h2 id="checkin-title" className="text-base font-semibold text-gray-800">Staff-Assisted Member Check-In</h2>
             <p className="mt-1 text-xs text-gray-500">Search an approved member and record attendance.</p>
             {!isOpen ? <div className="mt-4 flex items-center gap-2 rounded-md bg-gray-100 p-3 text-sm text-gray-600"><LockKeyhole size={16} />{selectedId ? 'This session is closed. Check-in is unavailable.' : 'Select an open session first.'}</div> : null}
@@ -358,13 +366,13 @@ export default function AdminAttendance() {
             })}</ul>}
 
             {memberPagination && memberPagination.last_page > 1 && <div className="mt-4 flex items-center justify-between text-sm"><button type="button" disabled={memberPage <= 1} onClick={() => setMemberPage((page) => page - 1)} className="rounded border px-3 py-1 disabled:opacity-40">Previous</button><span>Page {memberPagination.current_page || memberPage} of {memberPagination.last_page}</span><button type="button" disabled={memberPage >= memberPagination.last_page} onClick={() => setMemberPage((page) => page + 1)} className="rounded border px-3 py-1 disabled:opacity-40">Next</button></div>}
-          </section>
+          </section>}
 
           <section className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm" aria-labelledby="history-title"><h2 id="history-title" className="text-base font-semibold text-gray-800">Attendance History</h2><p className="mt-1 text-xs text-gray-500">Review previous sessions and their record counts.</p>{loading ? <AttendanceSkeleton /> : <ul className="mt-4 max-h-80 space-y-2 overflow-y-auto">{sessions.filter((session) => session.status === 'closed').map((session) => <li key={session.id}><button type="button" onClick={() => selectSession(session)} className="w-full rounded-md border border-gray-200 p-3 text-left hover:bg-gray-50"><span className="block text-sm font-semibold text-gray-800">{session.title || `Session ${session.id}`}</span><span className="mt-1 block text-xs text-gray-500">{formatDate(session.started_at)} · Closed</span></button></li>)}{sessions.every((session) => session.status !== 'closed') && <li className="py-5 text-center text-sm text-gray-500">No closed sessions yet.</li>}</ul>}</section>
         </aside>
       </section>
 
-      {closeConfirm && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="close-session-title"><div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl"><h2 id="close-session-title" className="text-lg font-semibold text-gray-800">Close attendance session?</h2><p className="mt-2 text-sm text-gray-600">This will stop further staff-assisted check-ins for “{selectedSession?.title || `Session ${selectedId}`}”.</p><div className="mt-5 flex justify-end gap-2"><button type="button" disabled={mutating} onClick={() => setCloseConfirm(false)} className="rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700">Cancel</button><button type="button" disabled={mutating} onClick={() => void handleCloseSession()} className="inline-flex items-center gap-2 rounded-md bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{mutating && <LoaderCircle size={16} className="animate-spin" />}Close session</button></div></div></div>}
+      {canManage && closeConfirm && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="close-session-title"><div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl"><h2 id="close-session-title" className="text-lg font-semibold text-gray-800">Close attendance session?</h2><p className="mt-2 text-sm text-gray-600">This will stop further staff-assisted check-ins for “{selectedSession?.title || `Session ${selectedId}`}”.</p><div className="mt-5 flex justify-end gap-2"><button type="button" disabled={mutating} onClick={() => setCloseConfirm(false)} className="rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700">Cancel</button><button type="button" disabled={mutating} onClick={() => void handleCloseSession()} className="inline-flex items-center gap-2 rounded-md bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{mutating && <LoaderCircle size={16} className="animate-spin" />}Close session</button></div></div></div>}
     </div>
   );
 }

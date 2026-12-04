@@ -42,7 +42,7 @@ export function useChurchSettings() {
     useState(initialAssetFiles);
   const [assetFiles, setAssetFiles] = useState(initialAssetFiles);
   const [removedAssets, setRemovedAssets] = useState(initialRemovedAssets);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [canEdit, setCanEdit] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -69,12 +69,6 @@ export function useChurchSettings() {
           throw new Error('Sign in to open the settings.');
         }
 
-        const meResponse = await getJson('/api/v1/auth/me', { token });
-
-        if (!meResponse.user?.roles?.includes('Admin')) {
-          throw new Error('Only admins can edit church settings.');
-        }
-
         const settingsResponse = await getJson('/api/v1/church-settings', {
           token,
         });
@@ -84,7 +78,7 @@ export function useChurchSettings() {
           return;
         }
 
-        setIsAdmin(true);
+        setCanEdit(true);
         setForm(settings);
         setSavedForm(settings);
         setAssetUrls({
@@ -324,7 +318,7 @@ export function useChurchSettings() {
 
   return {
     form,
-    isAdmin,
+    canEdit,
     isLoading,
     isSaving,
     errorMessage,

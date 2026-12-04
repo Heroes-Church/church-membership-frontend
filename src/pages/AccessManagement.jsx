@@ -58,6 +58,8 @@ function Editor() {
     try {
       const result = await apiRequest(`${accessPath}${path}`, { token, method, body });
       setData(current => update(current, result));
+      setAttempt(value => value + 1);
+      window.dispatchEvent(new Event('heroes-access-changed'));
       setNotice({ message });
       return result ?? true;
     } catch (error) {
@@ -139,6 +141,6 @@ export default function AccessManagement() {
   const { currentUser, isLoadingCurrentUser } = useOutletContext();
   if (isLoadingCurrentUser) return <p role="status">Checking access…</p>;
   if (!currentUser) return <p role="alert"><Link className="access-link" to="/">Sign in</Link> to manage access.</p>;
-  if (!currentUser.roles?.includes('Admin')) return <p role="alert">Administrator access is required.</p>;
+  if (currentUser.modules?.access_management !== true) return <p role="alert">Role management permission is required.</p>;
   return <Editor key={currentUser.id} />;
 }

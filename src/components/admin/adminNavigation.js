@@ -5,7 +5,9 @@ import {
   ChartNoAxesCombined,
   ClipboardList,
   Church,
+  CircleUserRound,
   HeartHandshake,
+  IdCard,
   LayoutDashboard,
   Megaphone,
   MessagesSquare,
@@ -27,9 +29,16 @@ export const adminNavigationSections = [
     ],
   },
   {
+    title: 'Personal',
+    items: [
+      { label: 'My Profile', to: '/profile', icon: CircleUserRound },
+      { label: 'My Church ID', to: '/church-id', icon: IdCard },
+    ],
+  },
+  {
     title: 'Community',
     items: [
-      { label: 'Ministry', to: null, icon: Sparkles },
+      { label: 'Ministry Management', to: '/admin/ministries', icon: Sparkles },
       { label: 'Lighthouse', to: null, icon: Church },
     ],
   },

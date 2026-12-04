@@ -43,7 +43,7 @@ const ChurchSettings = () => {
   const settings = useChurchSettings();
   const {
     form,
-    isAdmin,
+    canEdit,
     isLoading,
     isSaving,
     errorMessage,
@@ -65,7 +65,7 @@ const ChurchSettings = () => {
     return <ChurchSettingsSkeleton />;
   }
 
-  if (!isAdmin) {
+  if (!canEdit) {
     return (
       <p className="text-red-700" role="alert">
         {errorMessage || 'Only admins can access these settings.'}
