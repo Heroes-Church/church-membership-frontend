@@ -1,10 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
+import { ClipboardList } from 'lucide-react';
 import { ApiError, apiRequest, getToken } from '../services/api';
 import './AuditTrail.css';
 
 const label = value => String(value).replace(/[._]/g, ' ');
 const actions = {
+  'member.created': 'Added a member', 'member.updated': 'Updated a member profile',
+  'member.archived': 'Archived a member profile', 'member.restored': 'Restored a member profile',
+  'visitor.created': 'Registered a visitor', 'visitor.details_updated': 'Updated visitor details',
+  'visitor.archived': 'Archived a visitor', 'visitor.restored': 'Restored a visitor',
+  'attendance.credential_issued': 'Issued an attendance QR', 'attendance.credential_replaced': 'Replaced an attendance QR',
+  'attendance.credential_revoked': 'Revoked an attendance QR', 'attendance.identity_created': 'Created an attendance ID',
+  'attendance.identity_associated': 'Linked an attendance ID', 'member_follow_up.created': 'Opened a follow-up',
+  'member_follow_up.attempt_recorded': 'Recorded a contact attempt',
   'auth.login': 'Signed in', 'auth.logout': 'Signed out', 'auth.login_failed': 'Sign-in attempt failed',
   'auth.otp_rejected': 'Verification code rejected', 'account.created': 'Created an account',
   'attendance.opened': 'Opened attendance', 'attendance.closed': 'Closed attendance',
@@ -22,25 +31,57 @@ const explanations = {
   guest_registration: 'Registered as a guest.', member_registration: 'Submitted a member registration.',
   administration: 'An administrator created the account.',
 };
-function EventRow({ entry }) {
-  const context = entry.changes?.context;
-  const registration = ['guest_registration', 'member_registration'].includes(context);
-  const signedIn = entry.action === 'auth.login';
-  const person = entry.actor_name?.trim() || ((registration || signedIn) && entry.account_name?.trim()) ||
-    (entry.changes?.source === 'demo_seeder' ? 'Demo setup' : 'Identity unconfirmed');
-  const fields = Object.keys({ ...entry.changes?.before, ...entry.changes?.after });
-  return <article className="activity-row">
-    <strong>{signedIn ? 'Sign-in' : person}</strong>
-    <div><h3>{signedIn ? person + ' signed in' : actions[entry.action] || label(entry.action)}</h3>
-      {entry.account_name && entry.account_name !== person && <p>Account: {entry.account_name}</p>}
-      {explanations[context] && <p>{explanations[context]}</p>}
-      {fields.length > 0 && <details><summary>View changes</summary>{fields.map(field =>
-        <p key={field}>{label(field)}: {String(entry.changes.before?.[field] ?? 'None')} → {String(entry.changes.after?.[field] ?? 'None')}</p>
-      )}</details>}
-    </div><time>{entry.occurred_at}</time>
-  </article>;
+const categoryOptions = [
+  ['', 'All activity'], ['accounts', 'Accounts & access'], ['attendance', 'Attendance'],
+  ['membership', 'Membership & groups'], ['settings', 'Church settings'],
+];
+const resources = {
+  users: 'Account', members: 'Member profile', attendance_sessions: 'Attendance session',
+  attendance_credentials: 'Attendance QR credential', attendance_identities: 'Attendance identity',
+  attendance_records: 'Attendance entry', family_groups: 'Family group', ministries: 'Ministry',
+  roles: 'Access role', permissions: 'Permission', visitor_profiles: 'Visitor profile', churches: 'Church',
+};
+const manilaTime = new Intl.DateTimeFormat('en-PH', {
+  timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short',
+});
+function timestamp(raw) {
+  if (!raw) return 'Time unavailable';
+  const iso = /^\d{4}-\d\d-\d\d \d\d:/.test(raw) ? raw.replace(' ', 'T')+'Z' : raw;
+  const instant = new Date(iso);
+  return Number.isNaN(instant.getTime()) ? raw : manilaTime.format(instant);
 }
-function Entries({ page, navigate }) {
+function displayValue(value) {
+  if (value == null || value === '') return 'None';
+  if (value === '[REDACTED]') return 'Hidden for privacy';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (Array.isArray(value)) return value.map(displayValue).join(', ') || 'None';
+  if (typeof value === 'object') return Object.entries(value).map(([k,v])=>label(k)+' — '+displayValue(v)).join(', ') || 'None';
+  return String(value);
+}
+function EventRow({ entry }) {
+  const {context, source, before = {}, after = {}} = entry.changes || {};
+  const selfAction = entry.action === 'auth.login' || ['guest_registration','member_registration'].includes(context);
+  const person = entry.actor_name?.trim() || (selfAction && entry.account_name?.trim()) ||
+    (source === 'demo_seeder' ? 'Demo setup' : source === 'cli_rbac_reconcile' ? 'System maintenance' : 'Identity unconfirmed');
+  const fields = Object.keys({...before,...after}).filter(k=>JSON.stringify(before?.[k]) !== JSON.stringify(after?.[k]));
+  const resource = resources[entry.subject_type] || label(entry.subject_type || 'Record');
+  const failure = ['auth.login_failed','auth.otp_rejected'].includes(entry.action);
+  return <tr>
+    <td data-label="When"><time>{timestamp(entry.occurred_at)}</time></td>
+    <td data-label="Who"><strong>{person}</strong></td>
+    <td data-label="Action"><span className={failure ? 'audit-action warning' : 'audit-action'}>{actions[entry.action] || label(entry.action)}</span></td>
+    <td data-label="Affected record"><strong>{entry.account_name || after?.name || before?.name || resource}</strong>
+      <small>{entry.account_name || after?.name || before?.name ? resource : ''}{entry.subject_id != null && ' #'+entry.subject_id}</small></td>
+    <td data-label="What changed">{explanations[context] && <p>{explanations[context]}</p>}
+      {fields.length > 0 ? <details><summary>{fields.length===1 ? label(fields[0]) : fields.length+' fields changed'}</summary>
+        {fields.map(key=><div className="audit-change" key={key}><strong>{label(key)}</strong>
+          {Object.hasOwn(before || {},key) && <p>Before · {displayValue(before[key])}</p>}
+          <p>After · {Object.hasOwn(after || {},key) ? displayValue(after[key]) : 'No value recorded'}</p>
+        </div>)}</details> : !explanations[context] && <span>No field changes recorded</span>}
+    </td>
+  </tr>;
+}
+function Entries({ page, navigate, category }) {
   const [requestState, setRequestState] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const token = getToken();
@@ -55,7 +96,7 @@ function Entries({ page, navigate }) {
 
     async function load() {
       try {
-        const data = await apiRequest(`/api/v1/audit-logs?page=${page}`, {
+        const data = await apiRequest(`/api/v1/audit-logs?page=${page}${category ? "&category="+category : ""}`, {
           token,
           signal: controller.signal,
         });
@@ -101,7 +142,7 @@ function Entries({ page, navigate }) {
       isMounted = false;
       controller.abort();
     };
-  }, [page, attempt, token]);
+  }, [page, category, attempt, token]);
 
   if (!token) {
     return (
@@ -141,7 +182,9 @@ function Entries({ page, navigate }) {
 
   return <>
     {data.length === 0 && <p>No audit entries recorded on this page.</p>}
-    {data.map(entry => <EventRow key={entry.id} entry={entry} />)}
+    {data.length > 0 && <table className="audit-table"><caption className="sr-only">Audit activity in Manila time</caption>
+      <thead><tr>{['When (Manila)','Who','Action','Affected record','What changed'].map(title=><th scope="col" key={title}>{title}</th>)}</tr></thead>
+      <tbody>{data.map(entry => <EventRow key={entry.id} entry={entry} />)}</tbody></table>}
     <footer><button type="button" disabled={currentPage <= 1} onClick={() => navigate(currentPage - 1)}>Previous</button>
       <span>Page {currentPage} of {lastPage}</span>
       <button type="button" disabled={currentPage >= lastPage} onClick={() => navigate(currentPage + 1)}>Next</button></footer>
@@ -149,10 +192,19 @@ function Entries({ page, navigate }) {
 }
 export default function AuditTrail() {
   const [page, setPage] = useState(1);
+  const [category,setCategory] = useState('');
   const { currentUser, isLoadingCurrentUser } = useOutletContext();
   if (isLoadingCurrentUser) return <p role="status">Checking access…</p>;
   if (!currentUser) return <p role="alert">Unable to verify your account. <Link to="/">Sign in</Link></p>;
   if (!currentUser.roles?.includes('Admin')) return <p role="alert">Administrator access is required.</p>;
-  return <section className="audit-history" aria-label="Audit trail"><h2>Account and administrative activity</h2>
-    <Entries page={page} navigate={setPage} /></section>;
+  return <section className="audit-history mx-auto max-w-6xl space-y-5" aria-label="Audit trail">
+    <header className="flex items-center gap-3 rounded-2xl bg-linear-to-br from-heroes-dark to-[color-mix(in_srgb,var(--color-heroes-green)_65%,black)] px-5 py-6 text-white sm:px-7">
+      <ClipboardList aria-hidden="true"/><h2 className="text-2xl font-semibold tracking-tight">Audit logs</h2>
+    </header>
+    <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+      <h3 className="mb-4 font-semibold text-gray-900">Account and administrative activity</h3>
+      <div className="audit-filters" role="group" aria-label="Filter audit activity">{categoryOptions.map(([value,title])=>
+        <button key={value} type="button" aria-pressed={category===value} onClick={()=>{setCategory(value);setPage(1);}}>{title}</button>)}</div>
+      <Entries key={category} page={page} navigate={setPage} category={category} />
+    </div></section>;
 }

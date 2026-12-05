@@ -1,9 +1,10 @@
-import { UsersRound, ShieldCheck, CalendarDays, Megaphone, QrCode, Zap, CalendarClock, ClipboardList } from 'lucide-react';
-import { useState } from 'react';
+import { UsersRound, ShieldCheck, CalendarDays, Megaphone, QrCode, Zap, CalendarClock, ClipboardList, Expand, HandHeart, House, UserRound } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { Card, Action, Mutation, Status, date, useDashboardData } from './Shared';
 import QRCode from './qr/index.js';
 
-function DigitalId() {
+function DigitalId({memberName}) {
+  const dialog = useRef(null);
   const {data,error} = useDashboardData('attendance/my-id');
   if (!data) return <Status error={error}/>;
   const id = data.data;
@@ -14,10 +15,29 @@ function DigitalId() {
     qr.make();
     const side = qr.getModuleCount();
     const pixels = qr.modules.flatMap((row,y) => row.map((dark,x) => dark ? 'M'+x+' '+y+'h1v1h-1z' : '')).join('');
-    image = <svg role="img" aria-label="Digital church ID for staff to scan" viewBox={[-4,-4,side+8,side+8].join(' ')} width="224" height="224" shapeRendering="crispEdges">
+    image = <svg role="img" aria-label="Digital church ID for staff to scan" viewBox={[-4,-4,side+8,side+8].join(' ')} className="mx-auto block h-auto w-full" shapeRendering="crispEdges">
       <rect x="-4" y="-4" width={side+8} height={side+8} fill="white"/><path d={pixels}/></svg>;
   }
-  return <div><strong>{id.display_name}</strong><p>{id.attendance_reference}</p>{image}<p>Credential status · {id.credential_status.replaceAll('_',' ')}</p></div>;
+  const name = id.display_name || memberName;
+  const initials = (name || '').trim().split(/\s+/).filter(Boolean).filter((_,i,parts)=>i===0 || i===parts.length-1).map(part=>part[0]).join('');
+  return <div className="mx-auto max-w-sm text-center">
+    <article className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
+      <header className="space-y-4 bg-heroes-green p-6 text-left text-white">
+        <div className="flex items-center justify-between"><strong>Digital Church ID</strong><ShieldCheck aria-hidden="true"/></div>
+        <div className="flex items-center gap-3"><span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-full bg-white/15 text-xl font-bold">{initials}</span>
+          <div><h4 className="text-lg font-bold">{name}</h4><p>{id.classification || 'Church member'}</p><p>{id.attendance_reference}</p></div></div>
+      </header>
+      <div className="space-y-4 p-5">{image ? <>
+        <div className="mx-auto max-w-56 rounded-xl border border-gray-200 p-2">{image}</div>
+        <strong className="block text-base">Present for attendance</strong><p>Show this QR code to the authorized attendance team.</p>
+      </> : <p>Credential status · {id.credential_status.replaceAll('_',' ')}. Contact the attendance team for assistance.</p>}
+      <footer className="border-t border-gray-200 pt-4 text-xs text-heroes-dark">HeroesCIMS Digital Identity</footer></div>
+    </article>
+    {image && <><button className="mt-4 inline-flex items-center gap-2 rounded-full border px-4 py-2" onClick={()=>dialog.current?.showModal()}><Expand size={16}/>Enlarge QR</button>
+      <dialog ref={dialog} aria-label="Enlarged church ID QR code" className="fixed inset-0 m-auto w-[min(90vw,65vh,36rem)] rounded-2xl bg-white p-4 backdrop:bg-black/60">
+        {image}<p className="my-3">{name}</p><Action onClick={()=>dialog.current.close()}>Close enlarged QR</Action>
+      </dialog></>}
+  </div>;
 }
 
 function History({zone}) {
@@ -40,10 +60,24 @@ function AccountLinks({d,refresh}) {
 export default function MemberDashboard({d,refresh}) {
   const [detail,setDetail] = useState('');
   function open(name) { setDetail(name); requestAnimationFrame(()=>document.getElementById('member-detail')?.focus()); }
-  const labels = ['My Profile','Attendance History','My Lighthouse'];
+  const shortcuts = [[CalendarDays,'My Attendance','Attendance History'],[HandHeart,'My Ministries','My Ministries'],[House,'My Lighthouse','My Lighthouse'],[UserRound,'My Profile','My Profile']];
   if (d.guest) return d.links.length ? <AccountLinks d={d} refresh={refresh}/> : <Card icon={ShieldCheck} title="My Account Status"><p>You are signed in with Guest access. No pending link confirmations.</p></Card>;
-  if (d.digital_id) labels.unshift('View Digital ID');
+
   return <>
+    {d.digital_id && <section className="rounded-2xl bg-heroes-green p-5 text-white md:col-span-2">
+      <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide">Your digital church ID</p>
+        <h3 className="mt-2 text-xl font-bold">Ready for Sunday?</h3><p className="mt-1 text-sm">Present your QR code to the attendance team.</p></div><QrCode size={32} aria-hidden="true"/></div>
+      <button className="mt-4 w-full rounded-xl bg-white px-4 py-3 font-semibold text-heroes-dark" onClick={()=>open('View Digital ID')}>Show My Church ID</button>
+    </section>}
+    <Card wide icon={Zap} title="Quick access"><div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{shortcuts.map(([Icon,label,target])=>
+      <button key={target} onClick={()=>open(target)} className="rounded-xl border border-gray-200 p-3 text-left font-semibold hover:bg-heroes-light"><Icon className="mb-2 text-heroes-green" size={20}/>{label}</button>)}</div></Card>
+    {detail && <div id="member-detail" tabIndex="-1" className="md:col-span-2"><Card title={detail}>
+      {detail==='View Digital ID' && <DigitalId memberName={d.name}/>}
+      {detail==='Attendance History' && <History zone={d.timezone}/>}
+      {detail==='My Ministries' && (d.ministries?.length ? <ul>{d.ministries.map(m=><li key={m.id}>{m.name}</li>)}</ul> : <p>No current ministry participation.</p>)}
+      {detail==='My Lighthouse' && (d.groups.length?d.groups.map(g=><p key={g.id}><strong>{g.name}</strong> {g.description}</p>):<p>No Lighthouse assigned.</p>)}
+      {detail==='My Profile' && <><dl>{Object.entries(d.profile).map(([k,v])=><div key={k}><dt className="font-medium">{k}</dt><dd>{v || 'Not recorded'}</dd></div>)}</dl><p>Contact the Membership team to complete or correct these details.</p></>}
+      <Action onClick={()=>setDetail('')}>Close</Action></Card></div>}
     <Card icon={UsersRound} title="My Membership"><strong className="block text-2xl tracking-tight text-gray-900">{d.name}</strong><p>{d.membership || 'No membership status recorded.'}</p>
       {d.enrolled && <div><p>Verified milestones</p>{d.milestones.length
         ? <ul className="list-disc pl-5">{d.milestones.map((label,index)=><li key={index}>{label}</li>)}</ul>
@@ -51,18 +85,13 @@ export default function MemberDashboard({d,refresh}) {
       {d.stage && <p>Current step · {d.stage}</p>}{d.groups.map(g=><p key={g.id}>{g.name}</p>)}</Card>
     <Card icon={CalendarDays} title="My Sunday Attendance"><p>{d.latest ? date(d.latest.started_at,d.timezone,true)+' · '+d.latest.service : 'No attendance recorded yet.'}</p>
       <Action onClick={()=>open('Attendance History')}>View attendance history</Action></Card>
-    <Card wide icon={Zap} title="Quick Actions">{labels.map(name=><Action key={name} onClick={()=>open(name)}>{name}</Action>)}</Card>
+
     <Card icon={Megaphone} title="Announcements">{d.announcements.length ? d.announcements.map(n=><div className="border-l-2 border-heroes-green pl-4" key={n.id}><strong>{n.title}</strong>
       <p className="my-1 text-xs text-gray-500">{date(n.published_at,d.timezone)}</p><p>{n.body}</p></div>) : <p>No published announcements for you yet.</p>}</Card>
-    {d.digital_id && <Card icon={QrCode} title="My Digital ID"><Action onClick={()=>open('View Digital ID')}>View Digital ID</Action></Card>}
+
     <AccountLinks d={d} refresh={refresh}/>
     {d.gathering && <Card icon={CalendarClock} title="Upcoming Lighthouse Gathering"><strong>{d.gathering.title}</strong><p>{date(d.gathering.confirmed_gathering_at,d.timezone,true)}</p></Card>}
     {d.missing.length>0 && <Card icon={ClipboardList} title="Profile Completion Reminder"><p>Details to complete · {d.missing.join(', ')}</p><Action onClick={()=>open('My Profile')}>Review my profile</Action></Card>}
-    {detail && <div id="member-detail" tabIndex="-1" className="md:col-span-2"><Card title={detail}>
-      {detail==='View Digital ID' && <DigitalId/>}
-      {detail==='Attendance History' && <History zone={d.timezone}/>}
-      {detail==='My Lighthouse' && (d.groups.length?d.groups.map(g=><p key={g.id}><strong>{g.name}</strong> {g.description}</p>):<p>No Lighthouse assigned.</p>)}
-      {detail==='My Profile' && <><dl>{Object.entries(d.profile).map(([k,v])=><div key={k}><dt className="font-medium">{k}</dt><dd>{v || 'Not recorded'}</dd></div>)}</dl><p>Contact the Membership team to complete or correct these details.</p></>}
-      <Action onClick={()=>setDetail('')}>Close</Action></Card></div>}
+
   </>;
 }

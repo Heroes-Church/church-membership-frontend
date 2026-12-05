@@ -1,12 +1,32 @@
 import { useEffect, useState } from 'react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { LogOut } from 'lucide-react';
 import ChurchBrand from '../common/ChurchBrand';
 import AdminSidebar from '../admin/AdminSidebar';
 import AdminSidebarSkeleton from '../admin/AdminSidebarSkeleton';
-import { getJson } from '../../services/api';
+import { apiRequest, clearToken, getJson, getToken } from '../../services/api';
 
 const DashboardLayout = () => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const [signingOut, setSigningOut] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
+
+  async function logout() {
+    setSigningOut(true);
+    setLogoutError('');
+    try {
+      await apiRequest('/api/v1/auth/logout', { method: 'POST' });
+    } catch (error) {
+      if (error.status !== 401) {
+        setLogoutError('Could not confirm logout. Please try again.');
+        setSigningOut(false);
+        return;
+      }
+    }
+    clearToken();
+    navigate('/', { replace: true });
+  }
   const [currentUser, setCurrentUser] = useState(null);
   const [isLoadingCurrentUser, setIsLoadingCurrentUser] = useState(() =>
     Boolean(localStorage.getItem('token'))
@@ -119,7 +139,12 @@ const DashboardLayout = () => {
           <h1 className="text-xl font-semibold capitalize text-gray-800">
             {pageTitle}
           </h1>
+          {getToken() && <button type="button" onClick={logout} disabled={signingOut}
+            className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-heroes-dark hover:bg-heroes-light disabled:opacity-60">
+            <LogOut size={16} aria-hidden="true"/>{signingOut ? 'Logging out…' : 'Log out'}
+          </button>}
         </header>
+        {logoutError && <p role="alert" className="bg-red-50 px-4 py-2 text-sm text-red-800">{logoutError}</p>}
 
         <main className="thin-scrollbar flex-1 overflow-x-hidden overflow-y-auto px-3 py-5 sm:p-8">
           <Outlet context={{ currentUser, isLoadingCurrentUser }} />
