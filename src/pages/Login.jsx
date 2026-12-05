@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import Input from '../components/common/Input';
 import Button from '../components/common/Button';
@@ -148,6 +149,7 @@ const Login = () => {
           Sign in
         </Button>
       </form>
+      <Link className="mt-4 block text-heroes-green underline" to="/dashboard?activation=1">Activate visitor account</Link>
 
       <div className="mt-5 text-center">
         <button

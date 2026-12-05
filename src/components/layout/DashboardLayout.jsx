@@ -69,18 +69,18 @@ const DashboardLayout = () => {
       ) : isAdmin ? (
         <AdminSidebar user={currentUser} />
       ) : (
-        <aside className="flex h-screen w-56 shrink-0 flex-col border-r border-gray-200 bg-white">
-          <div className="border-b border-gray-100 p-6 text-center">
+        <aside className="flex h-screen w-16 sm:w-56 shrink-0 flex-col border-r border-gray-200 bg-white">
+          <div className="border-b border-gray-100 px-1 py-6 sm:px-6 text-center">
             <ChurchBrand logoOnly />
           </div>
 
-          <nav aria-label="Main navigation" className="flex-1 p-4">
+          <nav aria-label="Main navigation" className="flex-1 p-1 sm:p-4">
             <Link
               to="/dashboard"
               aria-current={
                 location.pathname === '/dashboard' ? 'page' : undefined
               }
-              className={`mb-2 block rounded-md p-3 font-medium transition-colors ${
+              aria-label="Dashboard" className={`mb-2 block rounded-md px-1 py-3 text-center text-[10px] sm:p-3 sm:text-left sm:text-base font-medium transition-colors ${
                 location.pathname === '/dashboard'
                   ? 'bg-heroes-light text-heroes-green'
                   : 'text-gray-600 hover:bg-gray-100'
@@ -95,7 +95,7 @@ const DashboardLayout = () => {
                 aria-current={
                   location.pathname === '/admin/members' ? 'page' : undefined
                 }
-                className={`block rounded-md p-3 font-medium transition-colors ${
+                className={`block rounded-md px-1 py-3 text-center text-[10px] sm:p-3 sm:text-left sm:text-base font-medium transition-colors ${
                   location.pathname === '/admin/members'
                     ? 'bg-heroes-light text-heroes-green'
                     : 'text-gray-600 hover:bg-gray-100'
