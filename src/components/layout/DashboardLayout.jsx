@@ -1,12 +1,32 @@
 import { useEffect, useState } from 'react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { LogOut } from 'lucide-react';
 import ChurchBrand from '../common/ChurchBrand';
 import AdminSidebar from '../admin/AdminSidebar';
 import AdminSidebarSkeleton from '../admin/AdminSidebarSkeleton';
-import { getJson } from '../../services/api';
+import { apiRequest, clearToken, getJson, getToken } from '../../services/api';
 
 const DashboardLayout = () => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const [signingOut, setSigningOut] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
+
+  async function logout() {
+    setSigningOut(true);
+    setLogoutError('');
+    try {
+      await apiRequest('/api/v1/auth/logout', { method: 'POST' });
+    } catch (error) {
+      if (error.status !== 401) {
+        setLogoutError('Could not confirm logout. Please try again.');
+        setSigningOut(false);
+        return;
+      }
+    }
+    clearToken();
+    navigate('/', { replace: true });
+  }
   const [currentUser, setCurrentUser] = useState(null);
   const [isLoadingCurrentUser, setIsLoadingCurrentUser] = useState(() =>
     Boolean(localStorage.getItem('token'))
@@ -69,18 +89,18 @@ const DashboardLayout = () => {
       ) : isAdmin ? (
         <AdminSidebar user={currentUser} />
       ) : (
-        <aside className="flex h-screen w-56 shrink-0 flex-col border-r border-gray-200 bg-white">
-          <div className="border-b border-gray-100 p-6 text-center">
+        <aside className="flex h-screen w-16 sm:w-56 shrink-0 flex-col border-r border-gray-200 bg-white">
+          <div className="border-b border-gray-100 px-1 py-6 sm:px-6 text-center">
             <ChurchBrand logoOnly />
           </div>
 
-          <nav aria-label="Main navigation" className="flex-1 p-4">
+          <nav aria-label="Main navigation" className="flex-1 p-1 sm:p-4">
             <Link
               to="/dashboard"
               aria-current={
                 location.pathname === '/dashboard' ? 'page' : undefined
               }
-              className={`mb-2 block rounded-md p-3 font-medium transition-colors ${
+              aria-label="Dashboard" className={`mb-2 block rounded-md px-1 py-3 text-center text-[10px] sm:p-3 sm:text-left sm:text-base font-medium transition-colors ${
                 location.pathname === '/dashboard'
                   ? 'bg-heroes-light text-heroes-green'
                   : 'text-gray-600 hover:bg-gray-100'
@@ -95,7 +115,7 @@ const DashboardLayout = () => {
                 aria-current={
                   location.pathname === '/admin/members' ? 'page' : undefined
                 }
-                className={`block rounded-md p-3 font-medium transition-colors ${
+                className={`block rounded-md px-1 py-3 text-center text-[10px] sm:p-3 sm:text-left sm:text-base font-medium transition-colors ${
                   location.pathname === '/admin/members'
                     ? 'bg-heroes-light text-heroes-green'
                     : 'text-gray-600 hover:bg-gray-100'
@@ -119,7 +139,12 @@ const DashboardLayout = () => {
           <h1 className="text-xl font-semibold capitalize text-gray-800">
             {pageTitle}
           </h1>
+          {getToken() && <button type="button" onClick={logout} disabled={signingOut}
+            className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-heroes-dark hover:bg-heroes-light disabled:opacity-60">
+            <LogOut size={16} aria-hidden="true"/>{signingOut ? 'Logging out…' : 'Log out'}
+          </button>}
         </header>
+        {logoutError && <p role="alert" className="bg-red-50 px-4 py-2 text-sm text-red-800">{logoutError}</p>}
 
         <main className="thin-scrollbar flex-1 overflow-x-hidden overflow-y-auto px-3 py-5 sm:p-8">
           <Outlet context={{ currentUser, isLoadingCurrentUser }} />
