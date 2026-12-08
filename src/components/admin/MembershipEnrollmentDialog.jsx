@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { assignEnrollment, enrollmentPath, enrollmentPermissions as access, updateEnrollment } from '../../services/membershipEnrollmentApi';
+import {
+  assignEnrollment, decideEnrollment, enrollmentPath, enrollmentPermissions as access, updateEnrollment,
+} from '../../services/membershipEnrollmentApi';
 import { statusLabel } from './followUpDisplay';
 import { enrollmentDate, useEnrollmentRequest } from './useEnrollmentRequest';
 import {
@@ -61,6 +63,7 @@ export default function MembershipEnrollmentDialog({ id, permissions, onUpdate, 
   const result = useEnrollmentRequest(canRead ? enrollmentPath(id) : null, revision);
   const record = result?.response?.data;
   const actions = record?.available_actions;
+  const canDecide = Boolean(actions?.decide) && permissions.includes(access.review) && permissions.includes(access.decide);
   const canAssign = canView && permissions.includes(access.assign) && actions?.assign;
   const stage = record?.stages.find((item) => item.id === record.current_stage_id);
   const transitions = Object.entries(transitionLabels).filter(([action]) =>
@@ -83,12 +86,16 @@ export default function MembershipEnrollmentDialog({ id, permissions, onUpdate, 
     {notice && <p role="status" className="mb-3 text-sm text-emerald-800">{notice}</p>}
     {record && <>
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
-        <div><dt className="font-semibold">Enrollment</dt><dd>#{record.id} · {statusLabel(record.status)}</dd></div>
+        <div><dt className="font-semibold">Enrollment</dt><dd>#{record.id} · {statusLabel(record.final_decision?.decision || record.status)}</dd></div>
         <div><dt className="font-semibold">Visitor</dt><dd>{record.visitor.name} · #{record.visitor.id}</dd></div>
         <div><dt className="font-semibold">Enrolled</dt><dd>{enrollmentDate(record.enrolled_at) || 'Not recorded'}</dd></div>
         <div><dt className="font-semibold">Current stage</dt><dd>{stage?.label || 'Unavailable'}</dd></div>
         <div><dt className="font-semibold">Enrolled by</dt><dd>Staff user #{record.enrolled_by}</dd></div>
         <div><dt className="font-semibold">Assigned to</dt><dd>{record.assigned_to ? 'Staff user #' + record.assigned_to : 'Unassigned'}</dd></div>
+        {record.final_decision && <>
+          <div><dt className="font-semibold">Final decision</dt><dd>{statusLabel(record.final_decision.decision)}</dd></div>
+          <div><dt className="font-semibold">Decided</dt><dd>{enrollmentDate(record.final_decision.decided_at, true)} Manila · Staff user #{record.final_decision.decided_by}</dd></div>
+        </>}
       </dl>
       <section className="mt-5">
         <h3 className="font-semibold">Stage requirements</h3>
@@ -109,10 +116,40 @@ export default function MembershipEnrollmentDialog({ id, permissions, onUpdate, 
           </li>)}
         </ul>
       </section>
-      {!form && (canAssign || transitions.length > 0) && <div className="mt-4 flex flex-wrap gap-2">
+      {!form && (canDecide || canAssign || transitions.length > 0) && <div className="mt-4 flex flex-wrap gap-2">
+        {canDecide && <>
+          <EnrollmentButton primaryAction onClick={() => setForm({ type: 'approve' })}>Approve Membership</EnrollmentButton>
+          <EnrollmentButton onClick={() => setForm({ type: 'decline' })}>Decline Application</EnrollmentButton>
+        </>}
         {canAssign && <EnrollmentButton onClick={() => setForm({ type: 'assign' })}>Assign/Reassign Staff</EnrollmentButton>}
         {transitions.map(([action, label]) => <EnrollmentButton key={action} onClick={() => setForm({ type: action })}>{label}</EnrollmentButton>)}
       </div>}
+      {form?.type === 'approve' && canDecide && <EnrollmentForm
+        label="Approve Membership"
+        fields={[
+          ...(!record.applicant_profile?.exists ? [
+            { name: 'first_name', label: 'First name', initial: record.applicant_profile?.suggested_first_name ?? '', required: true, maxLength: 100 },
+            { name: 'last_name', label: 'Last name', initial: record.applicant_profile?.suggested_last_name ?? '', required: true, maxLength: 100 },
+          ] : []),
+          { name: 'reason', label: 'Approval note (optional)', type: 'textarea' },
+        ]}
+        save={(values) => decideEnrollment(id, { decision: 'approved', expected_stage_id: record.current_stage_id, ...values })}
+        onSaved={updated}
+        onCancel={() => setForm(null)}
+      >
+        <p className="text-sm">Approve this application to grant active church membership.</p>
+      </EnrollmentForm>}
+      {form?.type === 'decline' && canDecide && <EnrollmentForm
+        label="Decline Application"
+        fields={[
+          { name: 'reason', label: 'Reason for declining', type: 'textarea', required: true },
+        ]}
+        save={(values) => decideEnrollment(id, { decision: 'declined', expected_stage_id: record.current_stage_id, ...values })}
+        onSaved={updated}
+        onCancel={() => setForm(null)}
+      >
+        <p className="text-sm">Decline this application and close the enrollment.</p>
+      </EnrollmentForm>}
       {form?.type === 'assign' && canAssign && <EnrollmentForm label="Save Assignment" fields={[
         { name: 'assigned_to', label: 'Staff user ID (leave blank to unassign)', type: 'number', initial: record.assigned_to ?? '' },
         { name: 'reason', label: 'Assignment reason', type: 'textarea', required: true },

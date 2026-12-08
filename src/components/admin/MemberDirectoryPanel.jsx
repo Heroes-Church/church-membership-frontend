@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { ChevronRight, Info, KeyRound, Search, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../services/api';
 import { followUpPermissions } from '../../services/followUpApi';
 import { AttendanceCoverage, MemberFollowUpSection } from './MemberFollowUpSection';
-import { displayDate, statusLabel } from './followUpDisplay';
+import {
+  directoryFilterState, displayDate, eligibilityText, followUpState,
+  memberInitials, relativeTime, statusLabel,
+} from './followUpDisplay';
 import {
   archiveMemberRecord, createMemberRecord, getFamilyGroup, getMemberRecord,
   listMemberRecords, restoreMemberRecord, updateMemberRecord,
@@ -284,12 +287,22 @@ function MemberProfile({ member, permissions, currentUserId, onClose, onAction, 
   );
 }
 
-function DirectoryBadge({ code, label, fallback = 'Unavailable' }) {
-  const color = code === 'follow_up_due' || code === 'insufficient_attendance_data'
-    ? 'bg-amber-100 text-amber-900'
-    : ['recently_attended', 'active', 'resolved'].includes(code)
-      ? 'bg-emerald-100 text-emerald-900' : 'bg-gray-100 text-gray-800';
-  return <span className={`inline-block rounded-full px-2 py-1 text-xs font-semibold ${color}`}>
+const badgeTones = {
+  gray: 'bg-gray-100 text-gray-900',
+  blue: 'bg-blue-100 text-blue-900',
+  amber: 'bg-amber-100 text-amber-900',
+  emerald: 'bg-emerald-100 text-emerald-900',
+};
+
+function DirectoryBadge({ code, label, tone, fallback = 'Unavailable' }) {
+  const color = tone && badgeTones[tone]
+    ? badgeTones[tone]
+    : code === 'follow_up_due' || code === 'insufficient_attendance_data'
+      ? badgeTones.amber
+      : ['recently_attended', 'active', 'resolved'].includes(code)
+        ? badgeTones.emerald
+        : 'bg-gray-100 text-gray-800';
+  return <span className={`inline-block whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold ${color}`}>
     {label || statusLabel(code) || fallback}
   </span>;
 }
@@ -351,11 +364,31 @@ export default function MemberDirectoryPanel({ permissions, currentUserId }) {
   const current = !waitingForSearch && directory?.key === directoryKey ? directory : null;
   const profile = profileResult?.request === profileRequest ? profileResult : null;
   const members = current?.response?.data ?? [];
-  const lastPage = current?.response?.meta.last_page ?? 1;
+  const meta = current?.response?.meta;
+  const lastPage = meta?.last_page ?? 1;
+  const activeChip = archived ? 'archived' : dueOnly ? 'due' : 'current';
+  const filterChips = [
+    { id: 'current', label: 'Current members', visible: true },
+    { id: 'due', label: 'Follow-up due', visible: monitoring },
+    { id: 'archived', label: 'Deactivated', visible: canViewArchived },
+  ].filter((chip) => chip.visible);
 
   function closeProfile() {
     setProfileRequest(null);
     setProfileResult(null);
+  }
+
+  function openProfile(memberId) {
+    setSuccess('');
+    setProfileRequest({ id: memberId });
+  }
+
+  function selectFilterChip(chip) {
+    const next = directoryFilterState(chip, archived);
+    setArchived(next.archived);
+    setDueOnly(next.dueOnly);
+    setPage(next.page);
+    if (next.shouldCloseProfile) closeProfile();
   }
 
   function onSuccess(operation, record) {
@@ -385,7 +418,6 @@ export default function MemberDirectoryPanel({ permissions, currentUserId }) {
         <div className="flex flex-wrap gap-2">
           {canCertifyCoverage && <button type="button" className={buttonClass}
             onClick={() => setShowCoverage(true)}>Attendance Coverage</button>}
-          {canView && <button type="button" onClick={() => setRevision((value) => value + 1)} disabled={!current} className={buttonClass}>Refresh</button>}
           {canCreate && <button type="button" onClick={() => { setSuccess(''); setAction('create'); }} className={primaryClass}>Add Member</button>}
         </div>
       </div>
@@ -395,8 +427,8 @@ export default function MemberDirectoryPanel({ permissions, currentUserId }) {
       <MissingPermissions permissions={permissions} required={['members.create', 'members.archive', 'members.restore']} />
       {canView && (
         <>
-          <div className="mt-4 flex flex-wrap items-end gap-3">
-            <label className="relative min-w-48 flex-1">
+          <div className="mt-4 space-y-3">
+            <label className="relative block">
               <Search size={16} aria-hidden="true" className="absolute bottom-3 left-3 text-gray-400" />
               <span className="text-sm font-medium">Search members</span>
               <input type="search" maxLength={120} value={search} onChange={(event) => {
@@ -406,27 +438,33 @@ export default function MemberDirectoryPanel({ permissions, currentUserId }) {
               }}
                 placeholder="Name, ID, email, phone, or municipality" className={`${inputClass} pl-9`} />
             </label>
-            {canViewArchived && (
-              <label className="text-sm font-medium">
-                Records
-                <select value={archived ? 'archived' : 'active'} className={`${inputClass} block`}
-                  onChange={(event) => { setArchived(event.target.value === 'archived'); setDueOnly(false); setPage(1); closeProfile(); }}>
-                  <option value="active">Active</option>
-                  <option value="archived">Deactivated</option>
-                </select>
-              </label>
-            )}
-            {monitoring && !archived && <label className="flex min-h-10 items-center gap-2 text-sm font-medium">
-              <input type="checkbox" checked={dueOnly}
-                onChange={(event) => { setDueOnly(event.target.checked); setPage(1); }} />
-              Follow-Up Due only
-            </label>}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Filter members">
+                {filterChips.map((chip) => {
+                  const active = activeChip === chip.id;
+                  return (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => selectFilterChip(chip.id)}
+                      className={active
+                        ? 'rounded-full bg-emerald-700 px-3 py-1.5 text-sm font-semibold text-white'
+                        : 'rounded-full border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50'}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {meta?.total > 0 && (
+                <p className="text-sm text-gray-500">
+                  Showing {meta.from}–{meta.to} of {meta.total}
+                </p>
+              )}
+            </div>
           </div>
-          {monitoring && <details className="mt-3 text-sm text-gray-600">
-            <summary className="cursor-pointer font-medium">What the statuses mean</summary>
-            <p className="mt-1">Membership describes church classification. Attendance reflects verified check-ins and certified coverage.
-              Follow-up tracks staff contact. Account status describes linked sign-in access.</p>
-          </details>}
           <ErrorNotice message={current?.error} />
           {!current && <p className="py-10 text-center text-sm text-gray-500" role="status">Loading members…</p>}
           {current?.response && members.length === 0 && (
@@ -437,41 +475,124 @@ export default function MemberDirectoryPanel({ permissions, currentUserId }) {
           {current?.response && (
             <div className="mt-4 max-w-full overflow-x-auto rounded-sm focus-visible:outline-2 focus-visible:outline-emerald-700"
               role="region" aria-label="Member directory table" tabIndex={0}>
-              <table className="w-full min-w-[880px] text-left text-sm">
-                <thead><tr className="border-b border-gray-200 text-xs uppercase text-gray-500">
-                  {['Member', 'Membership Status', 'Last Attendance', 'Attendance Status', 'Follow-Up Status', 'Account Status', 'Actions']
-                    .map((label) => <th key={label} scope="col" className="px-3 py-2">{label}</th>)}
-                </tr></thead>
-                <tbody>{members.map((member) => (
-                  <tr key={member.id} className="border-b border-gray-100">
-                    <th scope="row" className="px-3 py-3 font-medium">{memberName(member)}
-                      <span className="block text-xs text-gray-500">#{member.id}</span>
-                    </th>
-                    {monitoring ? <>
-                      <td className="px-3 py-3"><DirectoryBadge label={member.membership_status?.name} fallback="Not recorded" /></td>
-                      <td className="px-3 py-3">{displayDate(member.attendance_summary?.last_verified_attendance_at) ||
-                        (member.attendance_summary ? 'No recorded attendance' : 'Unavailable')}</td>
-                      <td className="px-3 py-3"><DirectoryBadge code={member.attendance_summary?.attendance_status} /></td>
-                      <td className="px-3 py-3"><DirectoryBadge code={member.follow_up_summary?.status}
-                        fallback={member.follow_up_summary ? 'No case' : 'Unavailable'} />
-                        {member.attendance_summary?.deferred_until && <span className="mt-1 block text-xs text-gray-600">
-                          Deferred until {displayDate(member.attendance_summary.deferred_until)}
-                        </span>}
-                      </td>
-                      <td className="px-3 py-3"><DirectoryBadge code={member.account_status} /></td>
-                    </> : Array.from({ length: 5 }, (_, index) => (
-                      <td key={index} className="px-3 py-3"><DirectoryBadge label="Restricted" /></td>
-                    ))}
-                    <td className="px-3 py-3">
-                      <button type="button" className={buttonClass}
-                        onClick={() => { setSuccess(''); setProfileRequest({ id: member.id }); }}>
-                        View profile
-                      </button>
-                    </td>
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-gray-200 text-xs uppercase text-gray-500">
+                    <th scope="col" className="px-3 py-2">Member</th>
+                    <th scope="col" className="px-3 py-2">Membership</th>
+                    <th scope="col" className="px-3 py-2">Last attendance</th>
+                    <th scope="col" className="px-3 py-2">Follow-up</th>
+                    <th scope="col" className="px-3 py-2"><span className="sr-only">Open</span></th>
                   </tr>
-                ))}</tbody>
+                </thead>
+                <tbody>
+                  {members.map((member) => {
+                    const name = memberName(member);
+                    const summary = member.attendance_summary;
+                    const lastDate = displayDate(summary?.last_verified_attendance_at);
+                    const rel = relativeTime(summary?.last_verified_attendance_at);
+                    const reasonText = eligibilityText(summary?.eligibility_reason);
+                    const state = followUpState(member);
+                    return (
+                      <tr
+                        key={member.id}
+                        tabIndex={0}
+                        aria-label={`Open profile for ${name}`}
+                        onClick={() => openProfile(member.id)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            openProfile(member.id);
+                          }
+                        }}
+                        className="cursor-pointer border-b border-gray-100 hover:bg-gray-50 focus-visible:bg-emerald-50 focus-visible:outline-none"
+                      >
+                        <th scope="row" className="px-3 py-3 font-medium">
+                          <div className="flex items-center gap-3">
+                            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-xs font-semibold text-emerald-800">
+                              {memberInitials(member)}
+                            </span>
+                            <div className="min-w-0">
+                              <span className="flex items-center gap-1.5 font-medium text-gray-900">
+                                <span className="truncate">{name}</span>
+                                {member.user_id != null && (
+                                  <KeyRound size={14} aria-label="Has sign-in account" title="Has sign-in account" className="shrink-0 text-emerald-700" />
+                                )}
+                              </span>
+                              <span className="block text-xs font-normal text-gray-500">
+                                #{member.id}{member.phone_number ? ' · ' + member.phone_number : ''}
+                              </span>
+                            </div>
+                          </div>
+                        </th>
+                        {monitoring ? (
+                          <>
+                            <td className="px-3 py-3">
+                              <DirectoryBadge label={member.membership_status?.name} fallback="Not recorded" />
+                            </td>
+                            <td
+                              className="px-3 py-3"
+                              title={summary?.attendance_status === 'not_monitored' && reasonText ? 'Not monitored: ' + reasonText : undefined}
+                            >
+                              {!summary ? (
+                                <span className="text-gray-500">Unavailable</span>
+                              ) : (
+                                <>
+                                  <span className={lastDate ? 'text-gray-900' : 'text-gray-500'}>
+                                    {lastDate || 'No recorded attendance'}
+                                  </span>
+                                  {summary.attendance_status === 'follow_up_due' ? (
+                                    rel && <span className="block text-xs font-medium text-amber-700">{rel}</span>
+                                  ) : summary.attendance_status === 'insufficient_attendance_data' ? (
+                                    <span className="mt-0.5 flex items-center gap-1 text-xs text-gray-500">
+                                      Not enough data
+                                      <Info
+                                        size={13}
+                                        aria-label={reasonText || 'Not enough attendance data'}
+                                        title={reasonText || 'Not enough attendance data'}
+                                        className="shrink-0 text-gray-400"
+                                      />
+                                    </span>
+                                  ) : rel ? (
+                                    <span className="block text-xs text-gray-500">{rel}</span>
+                                  ) : null}
+                                </>
+                              )}
+                            </td>
+                            <td className="px-3 py-3">
+                              {!member.follow_up_summary && !summary ? (
+                                <span className="text-gray-500">Unavailable</span>
+                              ) : !state ? (
+                                <span className="text-gray-400" aria-label="No follow-up needed">—</span>
+                              ) : (
+                                <>
+                                  <DirectoryBadge label={state.label} tone={state.tone} />
+                                  {state.detail && <span className="mt-1 block text-xs text-gray-500">{state.detail}</span>}
+                                </>
+                              )}
+                            </td>
+                          </>
+                        ) : Array.from({ length: 3 }, (_, index) => (
+                          <td key={index} className="px-3 py-3"><DirectoryBadge label="Restricted" /></td>
+                        ))}
+                        <td className="px-3 py-3 text-right text-gray-400">
+                          <ChevronRight size={16} aria-hidden="true" className="inline-block" />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
               </table>
             </div>
+          )}
+          {monitoring && (
+            <p className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
+              <span>Last attendance uses verified check-ins · Follow-up tracks staff contact ·</span>
+              <span className="inline-flex items-center gap-1">
+                <KeyRound size={12} aria-hidden="true" className="text-emerald-700" />
+                has a sign-in account
+              </span>
+            </p>
           )}
           {current?.response && (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">

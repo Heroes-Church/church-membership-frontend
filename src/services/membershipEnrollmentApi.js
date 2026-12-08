@@ -10,6 +10,7 @@ export const enrollmentPermissions = {
   progress: 'membership-enrollments.manage-progress',
   refer: 'membership-enrollments.refer',
   review: 'membership-enrollments.review',
+  decide: 'membership-enrollments.decide',
   visitorCreate: 'visitors.create',
   visitorUpdate: 'visitors.update',
   visitorArchive: 'visitors.archive',
@@ -89,6 +90,14 @@ export function changeVisitorArchive(id, action, body) {
 
 export function assignEnrollment(id, body) {
   return apiRequest(enrollmentPath(id) + '/assignment', { method: 'PATCH', body });
+}
+
+export function decideEnrollment(id, body) {
+  return apiRequest(enrollmentPath(id) + '/decision', { method: 'POST', body });
+}
+
+export function expressMembershipInterest(body) {
+  return apiRequest('/api/v1/my-membership/willingness', { method: 'POST', body });
 }
 
 export function revisionPath(id) {

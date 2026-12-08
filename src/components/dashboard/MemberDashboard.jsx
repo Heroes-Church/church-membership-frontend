@@ -1,5 +1,6 @@
-import { UsersRound, ShieldCheck, CalendarDays, Megaphone, QrCode, Zap, CalendarClock, ClipboardList, Expand, HandHeart, House, UserRound } from 'lucide-react';
+import { BadgeCheck, UsersRound, ShieldCheck, CalendarDays, Megaphone, QrCode, Zap, CalendarClock, ClipboardList, Expand, HandHeart, House, UserRound } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { expressMembershipInterest } from '../../services/membershipEnrollmentApi';
 import { Card, Action, Mutation, Status, date, useDashboardData } from './Shared';
 import QRCode from './qr/index.js';
 
@@ -57,11 +58,133 @@ function AccountLinks({d,refresh}) {
         path={'auth/visitor-link-requests/'+l.id+'/respond'} body={{confirm}} after={refresh}/>)}</div>)}</Card>;
 }
 
+function GuestMembershipJourney({ d, refresh }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [error, setError] = useState('');
+  const journey = d.membership_journey;
+
+  async function submitInterest(willing) {
+    setBusy(true);
+    setError('');
+    setFeedback('');
+    try {
+      await expressMembershipInterest({
+        willing,
+        ...(willing && note.trim() ? { note: note.trim() } : {}),
+      });
+      setNote('');
+      setFeedback(willing ? 'Your membership interest has been recorded.' : 'Your membership interest has been withdrawn.');
+      refresh();
+    } catch (err) {
+      setError(err.message || 'Could not update your membership interest. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (journey?.enrollment) {
+    const { enrollment } = journey;
+    return <Card wide icon={UsersRound} title="My Membership Journey">
+      <p className="text-base font-semibold text-gray-900">
+        Current step · {enrollment.stage}
+        {enrollment.status === 'paused' && <span className="ml-2 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">Paused</span>}
+      </p>
+      {enrollment.stages?.length > 0 && <ol className="flex flex-wrap gap-2 pt-1">
+        {enrollment.stages.map((stage, idx) => <li key={idx} className={`rounded-full border px-3 py-1 text-xs font-medium ${
+          stage.current ? 'border-heroes-green bg-heroes-green text-white'
+            : stage.completed ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-gray-200 bg-gray-50 text-gray-600'
+        }`}>
+          {idx + 1}. {stage.label}
+        </li>)}
+      </ol>}
+      <div className="pt-2">
+        <p className="font-medium text-gray-900">Verified milestones</p>
+        {enrollment.milestones?.length
+          ? <ul className="mt-1 list-disc pl-5">{enrollment.milestones.map((label, idx) => <li key={idx}>{label}</li>)}</ul>
+          : <p className="mt-1 text-gray-600">No milestones verified yet.</p>}
+      </div>
+    </Card>;
+  }
+
+  if (journey?.willingness?.willing) {
+    return <Card wide icon={BadgeCheck} title="Membership Interest Submitted">
+      <p className="font-medium text-emerald-800">
+        Thank you! Our membership team received your interest on {date(journey.willingness.confirmed_at, d.timezone, true)}.
+      </p>
+      <p>A church leader or membership coordinator will reach out to enroll you and guide you through the next steps.</p>
+      {journey.process_stages?.length > 0 && <div className="pt-1">
+        <p className="font-medium text-gray-900">What to expect</p>
+        <ol className="mt-1 flex flex-wrap gap-2">
+          {journey.process_stages.map((label, idx) => <li key={idx} className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-medium text-gray-700">
+            {idx + 1}. {label}
+          </li>)}
+        </ol>
+      </div>}
+      {error && <p role="alert" className="text-red-700">{error}</p>}
+      {feedback && <p role="status" className="text-emerald-700">{feedback}</p>}
+      <div className="pt-1">
+        <Action disabled={busy} onClick={() => submitInterest(false)}>{busy ? 'Updating…' : 'Withdraw interest'}</Action>
+      </div>
+    </Card>;
+  }
+
+  if (journey?.can_express_interest) {
+    return <section className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 shadow-sm sm:p-6 md:col-span-2">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="max-w-2xl space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">Membership Journey</p>
+          <h3 className="text-xl font-bold text-gray-900">Ready to become a member?</h3>
+          {journey.last_decision === 'declined' && <p className="text-sm text-gray-700">
+            Your previous membership application was closed. Whenever you are ready, you can express interest again below.
+          </p>}
+          <p className="text-sm text-gray-700">
+            Let our membership team know you would like to join—one click is all it takes, and we will reach out with your next steps.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => submitInterest(true)}
+          className="inline-flex min-h-11 items-center rounded-xl bg-heroes-green px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-95 focus-visible:outline-2 focus-visible:outline-heroes-dark disabled:opacity-50"
+        >
+          {busy ? 'Submitting…' : 'Express Interest in Membership'}
+        </button>
+      </div>
+      {journey.process_stages?.length > 0 && <ol className="mt-4 flex flex-wrap gap-2">
+        {journey.process_stages.map((label, idx) => <li key={idx} className="rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs font-medium text-emerald-900">
+          {idx + 1}. {label}
+        </li>)}
+      </ol>}
+      <details className="mt-4 text-sm text-gray-700">
+        <summary className="cursor-pointer font-medium text-emerald-900">Add a note for the membership team (optional)</summary>
+        <textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          maxLength={500}
+          rows={2}
+          placeholder="Share your preferred schedule or any questions…"
+          className="mt-2 block w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm text-gray-900"
+        />
+      </details>
+      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+      {feedback && <p role="status" className="mt-3 text-sm text-emerald-800">{feedback}</p>}
+    </section>;
+  }
+
+  return <Card icon={ShieldCheck} title="My Account Status"><p>You are signed in with Guest access. No pending link confirmations.</p></Card>;
+}
+
 export default function MemberDashboard({d,refresh}) {
   const [detail,setDetail] = useState('');
   function open(name) { setDetail(name); requestAnimationFrame(()=>document.getElementById('member-detail')?.focus()); }
   const shortcuts = [[CalendarDays,'My Attendance','Attendance History'],[HandHeart,'My Ministries','My Ministries'],[House,'My Lighthouse','My Lighthouse'],[UserRound,'My Profile','My Profile']];
-  if (d.guest) return d.links.length ? <AccountLinks d={d} refresh={refresh}/> : <Card icon={ShieldCheck} title="My Account Status"><p>You are signed in with Guest access. No pending link confirmations.</p></Card>;
+  if (d.guest) return <>
+    <GuestMembershipJourney d={d} refresh={refresh}/>
+    <AccountLinks d={d} refresh={refresh}/>
+  </>;
 
   return <>
     {d.digital_id && <section className="rounded-2xl bg-heroes-green p-5 text-white md:col-span-2">
