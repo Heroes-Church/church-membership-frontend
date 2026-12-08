@@ -4,6 +4,7 @@ import { visitorAccountAction, visitorAccountPath } from '../../services/visitor
 import { EnrollmentButton, EnrollmentForm, EnrollmentPagination, RequestError } from './EnrollmentControls';
 import { enrollmentDate, useEnrollmentRequest } from './useEnrollmentRequest';
 import { statusLabel } from './followUpDisplay';
+import Skeleton from '../common/Skeleton';
 
 const consentFields = [
   { name: 'consent_source', label: 'How consent was given', required: true, options: [
@@ -16,7 +17,7 @@ const consentFields = [
 
 const deliveryMessages = {
   sent: 'An activation code was sent to the visitor.',
-  failed: 'The account is pending. Email delivery failed. Try resending after one minute.',
+  failed: 'The account is pending, but email delivery failed. Ask an administrator to configure a working mail provider before resending the activation code.',
   retry_later: 'Please wait one minute before sending another code.',
   unavailable: 'Activation is currently unavailable for this visitor.',
 };
@@ -41,7 +42,11 @@ function AccountLinkForm({ visitorId, onSaved, onCancel }) {
       <EnrollmentButton type="submit">Search Accounts</EnrollmentButton>
       <EnrollmentButton onClick={onCancel}>Cancel</EnrollmentButton>
     </form>
-    {search && !results && <p role="status">Searching accounts...</p>}
+    {search && !results && <div role="status" aria-busy="true" className="my-3 space-y-2">
+      <span className="sr-only">Searching accounts</span>
+      <Skeleton className="h-8 w-full max-w-sm" />
+      <Skeleton className="h-8 w-3/4 max-w-xs" />
+    </div>}
     <RequestError error={results?.error} />
     {results?.response?.data.length === 0 && <p>No matching verified accounts.</p>}
     {results?.response?.data.map((account) => <div key={account.id} className="my-2 flex flex-wrap items-center gap-2 text-sm">
@@ -63,7 +68,11 @@ function IdentityHistory({ id }) {
   const result = useEnrollmentRequest(visitorAccountPath(id, 'history') + '?page=' + page);
   const response = result?.response;
   return <div className="mt-3 text-sm">
-    {!result && <p role="status">Loading account history...</p>}
+    {!result && <div role="status" aria-busy="true" className="space-y-2">
+      <span className="sr-only">Loading account history</span>
+      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-10 w-full" />
+    </div>}
     <RequestError error={result?.error} />
     {response?.data.length === 0 && <p>No account identity history.</p>}
     <ul className="space-y-2">{response?.data.map((row) => <li key={row.id} className="rounded border border-gray-200 p-2">

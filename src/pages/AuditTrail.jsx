@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { ClipboardList } from 'lucide-react';
+import Skeleton from '../components/common/Skeleton';
+import SideDrawer from '../components/common/SideDrawer';
+import StatusAlert from '../components/common/StatusAlert';
+import {
+  PageCard,
+  PageError,
+  PageHeader,
+  PageShell,
+  PageSkeleton,
+} from '../components/common/PageLayout';
 import { ApiError, apiRequest, getToken } from '../services/api';
 import './AuditTrail.css';
 
@@ -58,17 +68,26 @@ function displayValue(value) {
   if (typeof value === 'object') return Object.entries(value).map(([k,v])=>label(k)+' — '+displayValue(v)).join(', ') || 'None';
   return String(value);
 }
-function EventRow({ entry }) {
-  const {context, source, before = {}, after = {}} = entry.changes || {};
+function actorName(entry) {
+  const { context, source } = entry.changes || {};
   const selfAction = entry.action === 'auth.login' || ['guest_registration','member_registration'].includes(context);
-  const person = entry.actor_name?.trim() || (selfAction && entry.account_name?.trim()) ||
+  return entry.actor_name?.trim() || (selfAction && entry.account_name?.trim()) ||
     (source === 'demo_seeder' ? 'Demo setup' : source === 'cli_rbac_reconcile' ? 'System maintenance' : 'Identity unconfirmed');
-  const fields = Object.keys({...before,...after}).filter(k=>JSON.stringify(before?.[k]) !== JSON.stringify(after?.[k]));
+}
+function changedFields(entry) {
+  const { before = {}, after = {} } = entry.changes || {};
+  return Object.keys({ ...before, ...after })
+    .filter(key => JSON.stringify(before?.[key]) !== JSON.stringify(after?.[key]));
+}
+function EventRow({ entry, onSelect }) {
+  const {context, before = {}, after = {}} = entry.changes || {};
+  const person = actorName(entry);
+  const fields = changedFields(entry);
   const resource = resources[entry.subject_type] || label(entry.subject_type || 'Record');
   const failure = ['auth.login_failed','auth.otp_rejected'].includes(entry.action);
   return <tr>
     <td data-label="When"><time>{timestamp(entry.occurred_at)}</time></td>
-    <td data-label="Who"><strong>{person}</strong></td>
+    <td data-label="Who"><button type="button" className="audit-person-button" onClick={() => onSelect(entry)}>{person}</button></td>
     <td data-label="Action"><span className={failure ? 'audit-action warning' : 'audit-action'}>{actions[entry.action] || label(entry.action)}</span></td>
     <td data-label="Affected record"><strong>{entry.account_name || after?.name || before?.name || resource}</strong>
       <small>{entry.account_name || after?.name || before?.name ? resource : ''}{entry.subject_id != null && ' #'+entry.subject_id}</small></td>
@@ -84,6 +103,7 @@ function EventRow({ entry }) {
 function Entries({ page, navigate, category }) {
   const [requestState, setRequestState] = useState(null);
   const [attempt, setAttempt] = useState(0);
+  const [selectedEntry, setSelectedEntry] = useState(null);
   const token = getToken();
 
   useEffect(() => {
@@ -145,25 +165,36 @@ function Entries({ page, navigate, category }) {
   }, [page, category, attempt, token]);
 
   if (!token) {
-    return (
-      <p>
-        <Link to="/">Sign in</Link> to view the audit trail.
-      </p>
-    );
+    return <PageError><Link to="/">Sign in</Link> to view the audit trail.</PageError>;
   }
 
   if (!requestState || requestState.page !== page) {
-    return <p role="status">Loading audit entries…</p>;
+    return (
+      <div className="space-y-4" role="status" aria-busy="true">
+        <span className="sr-only">Loading audit entries</span>
+        <div className="grid grid-cols-2 gap-4 border-b border-gray-100 pb-3 sm:grid-cols-5">
+          {[0, 1, 2, 3, 4].map(item => <Skeleton key={item} className="h-4 w-full max-w-28" />)}
+        </div>
+        {[0, 1, 2, 3, 4].map(row => (
+          <div key={row} className="grid grid-cols-2 gap-4 border-b border-gray-100 pb-4 sm:grid-cols-5">
+            {[0, 1, 2, 3, 4].map(cell => <Skeleton key={cell} className="h-4 w-full max-w-32" />)}
+          </div>
+        ))}
+      </div>
+    );
   }
 
   if (requestState.errorMessage) {
     return (
-      <div role="alert">
-        <p>{requestState.errorMessage}</p>
-        {requestState.errorMessage.includes('sign in') ? (
-          <Link to="/">Go to sign in</Link>
+      <StatusAlert
+        variant="error"
+        title="Audit logs are unavailable"
+        description={requestState.errorMessage}
+        action={requestState.errorMessage.includes('sign in') ? (
+          <Link to="/" className="audit-alert-action">Go to sign in</Link>
         ) : (
           <button
+            className="audit-alert-action"
             type="button"
             onClick={() => {
               setRequestState(null);
@@ -173,7 +204,7 @@ function Entries({ page, navigate, category }) {
             Try again
           </button>
         )}
-      </div>
+      />
     );
   }
 
@@ -181,30 +212,70 @@ function Entries({ page, navigate, category }) {
     requestState.data;
 
   return <>
-    {data.length === 0 && <p>No audit entries recorded on this page.</p>}
-    {data.length > 0 && <table className="audit-table"><caption className="sr-only">Audit activity in Manila time</caption>
-      <thead><tr>{['When (Manila)','Who','Action','Affected record','What changed'].map(title=><th scope="col" key={title}>{title}</th>)}</tr></thead>
-      <tbody>{data.map(entry => <EventRow key={entry.id} entry={entry} />)}</tbody></table>}
-    <footer><button type="button" disabled={currentPage <= 1} onClick={() => navigate(currentPage - 1)}>Previous</button>
+    {data.length === 0 && <StatusAlert variant="info" title="No audit activity found"
+      description="There are no entries for this page and category." />}
+    {data.length > 0 && <div className="audit-table-wrap" role="region" aria-label="Audit activity table" tabIndex={0}>
+      <table className="audit-table"><caption className="sr-only">Audit activity in Manila time</caption>
+        <thead><tr>{['When (Manila)','Who','Action','Affected record','What changed'].map(title=><th scope="col" key={title}>{title}</th>)}</tr></thead>
+        <tbody>{data.map(entry => <EventRow key={entry.id} entry={entry} onSelect={setSelectedEntry} />)}</tbody>
+      </table>
+    </div>}
+    <footer className="mt-4"><button type="button" disabled={currentPage <= 1} onClick={() => navigate(currentPage - 1)}>Previous</button>
       <span>Page {currentPage} of {lastPage}</span>
       <button type="button" disabled={currentPage >= lastPage} onClick={() => navigate(currentPage + 1)}>Next</button></footer>
+    <SideDrawer
+      open={Boolean(selectedEntry)}
+      title={selectedEntry ? actorName(selectedEntry) : 'Audit event'}
+      description={selectedEntry ? actions[selectedEntry.action] || label(selectedEntry.action) : ''}
+      onClose={() => setSelectedEntry(null)}
+      size="wide"
+    >
+      {selectedEntry && (() => {
+        const changes = selectedEntry.changes || {};
+        const before = changes.before || {};
+        const after = changes.after || {};
+        const fields = changedFields(selectedEntry);
+        const resource = resources[selectedEntry.subject_type] || label(selectedEntry.subject_type || 'Record');
+        return <>
+          <dl className="audit-detail-summary">
+            <div><dt>When</dt><dd>{timestamp(selectedEntry.occurred_at)} (Manila)</dd></div>
+            <div><dt>Account</dt><dd>{selectedEntry.account_name || 'Not associated with an account'}</dd></div>
+            <div><dt>Affected record</dt><dd>{resource}{selectedEntry.subject_id != null && ` #${selectedEntry.subject_id}`}</dd></div>
+            <div><dt>Context</dt><dd>{changes.context ? label(changes.context) : 'Not recorded'}</dd></div>
+          </dl>
+          {explanations[changes.context] && <StatusAlert variant="info" title="Event details" description={explanations[changes.context]} />}
+          <section className="audit-detail-changes" aria-labelledby="audit-event-changes-title">
+            <h3 id="audit-event-changes-title">Changed fields</h3>
+            {fields.length ? fields.map(key => <div className="audit-change" key={key}>
+              <strong>{label(key)}</strong>
+              {Object.hasOwn(before, key) && <p>Before · {displayValue(before[key])}</p>}
+              <p>After · {Object.hasOwn(after, key) ? displayValue(after[key]) : 'No value recorded'}</p>
+            </div>) : <p className="audit-no-changes">No field changes were recorded for this event.</p>}
+          </section>
+        </>;
+      })()}
+    </SideDrawer>
   </>;
 }
 export default function AuditTrail() {
   const [page, setPage] = useState(1);
   const [category,setCategory] = useState('');
   const { currentUser, isLoadingCurrentUser } = useOutletContext();
-  if (isLoadingCurrentUser) return <p role="status">Checking access…</p>;
-  if (!currentUser) return <p role="alert">Unable to verify your account. <Link to="/">Sign in</Link></p>;
+  if (isLoadingCurrentUser) return <PageSkeleton label="Checking audit log access" variant="table" />;
+  if (!currentUser) return <PageShell><PageError>Unable to verify your account. <Link to="/">Sign in</Link></PageError></PageShell>;
   if (currentUser.modules?.audit !== true) return <p role="alert">Administrator access is required.</p>;
-  return <section className="audit-history mx-auto max-w-6xl space-y-5" aria-label="Audit trail">
-    <header className="flex items-center gap-3 rounded-2xl bg-linear-to-br from-heroes-dark to-[color-mix(in_srgb,var(--color-heroes-green)_65%,black)] px-5 py-6 text-white sm:px-7">
-      <ClipboardList aria-hidden="true"/><h2 className="text-2xl font-semibold tracking-tight">Audit logs</h2>
-    </header>
-    <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
-      <h3 className="mb-4 font-semibold text-gray-900">Account and administrative activity</h3>
+  return <PageShell className="audit-history">
+    <PageHeader
+      title="Audit logs"
+      description="Review account and administrative activity."
+      eyebrow="System"
+      icon={ClipboardList}
+    />
+    <PageCard>
+      <h3 className="mb-4 text-base font-semibold text-gray-900">Account and administrative activity</h3>
       <div className="audit-filters" role="group" aria-label="Filter audit activity">{categoryOptions.map(([value,title])=>
         <button key={value} type="button" aria-pressed={category===value} onClick={()=>{setCategory(value);setPage(1);}}>{title}</button>)}</div>
       <Entries key={category} page={page} navigate={setPage} category={category} />
-    </div></section>;
+    </PageCard>
+  </PageShell>;
 }

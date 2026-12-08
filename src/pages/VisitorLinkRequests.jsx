@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { Link2 } from 'lucide-react';
+import Skeleton from '../components/common/Skeleton';
 import { EnrollmentButton, EnrollmentForm, EnrollmentPagination, RequestError } from '../components/admin/EnrollmentControls';
 import { enrollmentDate, useEnrollmentRequest } from '../components/admin/useEnrollmentRequest';
 import { respondToVisitorLink, visitorLinkInbox } from '../services/visitorIdentityApi';
@@ -23,7 +24,11 @@ export default function VisitorLinkRequests() {
     <p className="mb-3 mt-2 text-sm text-gray-700">
       Confirm a request only if the visitor record is yours and you agreed to link it. Staff review your confirmation before completing the link.
     </p>
-    {(isLoadingCurrentUser || (canViewRequests && !result)) && <p role="status">Loading link requests...</p>}
+    {(isLoadingCurrentUser || (canViewRequests && !result)) && <div role="status" aria-busy="true" className="my-4 space-y-3">
+      <span className="sr-only">Loading link requests</span>
+      <Skeleton className="h-12 w-full" />
+      <Skeleton className="h-12 w-full" />
+    </div>}
     {!currentUser && !isLoadingCurrentUser && <p><Link to="/" className="font-semibold text-heroes-green underline">Sign in</Link> with your verified account to view requests.</p>}
     {currentUser && !canViewRequests && <p>Verify your email before viewing account link requests.</p>}
     <RequestError error={result?.error} />

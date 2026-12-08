@@ -6,6 +6,7 @@ import KioskCamera from '../components/attendance/KioskCamera';
 import { getToken } from '../services/api';
 import { kioskSession, openKioskSessions, recordKioskAttendance, resolveKioskQr, searchKioskMembers } from '../services/attendanceKioskApi';
 import { kioskError } from '../services/kioskScanner';
+import Skeleton from '../components/common/Skeleton';
 import './AttendanceStudio.css';
 
 const resultIcons = { success: Check, duplicate: CircleAlert, error: CircleAlert };
@@ -245,7 +246,11 @@ export default function AttendanceKiosk() {
   const sessionPanel = <section className="studio-card studio-session" aria-labelledby="studio-session-title">
     <div className="studio-panel-heading"><h2 id="studio-session-title">Attendance session</h2><CalendarClock size={20} aria-hidden="true" /></div>
     {error && <div role="alert" className="studio-feedback studio-pending"><CircleAlert size={20} aria-hidden="true" /><p>{error}</p></div>}
-    {sessions === null && <p role="status" className="studio-muted">Loading open sessions...</p>}
+    {sessions === null && <div role="status" aria-busy="true" className="space-y-3">
+      <span className="sr-only">Loading open sessions</span>
+      <Skeleton className="h-12 w-full" />
+      <Skeleton className="h-4 w-36" />
+    </div>}
     {sessions?.length === 0 && !error && <p className="studio-empty">No open attendance sessions are available.</p>}
     {!!sessions?.length && <label className="block font-semibold">
       <span className="sr-only">Choose an open attendance session</span>
@@ -266,12 +271,9 @@ export default function AttendanceKiosk() {
   return <div className="attendance-studio">
     <header className="studio-header">
       <div className="studio-header-inner">
-        <ChurchBrand className="studio-brand" />
+        <ChurchBrand className="studio-brand" inline />
         <div className="studio-heading">
-          <h1>Attendance Studio</h1>
-          <span className="studio-session-status" data-open={Boolean(session)} role="status">
-            <span aria-hidden="true" />{session ? 'Session open' : 'No session selected'}
-          </span>
+          <h1>Attendance KIOSK</h1>
         </div>
         <nav className="studio-header-actions" aria-label="Kiosk navigation">
           <Link to="/admin/attendance" className="studio-button"><ArrowLeft size={18} aria-hidden="true" /> Exit Kiosk</Link>
@@ -283,10 +285,9 @@ export default function AttendanceKiosk() {
       {session ? <SessionWorkflow key={session.id + ':' + currentUser.modules.attendance_kiosk_manual}
         session={session} sessionPanel={sessionPanel} manualAllowed={currentUser.modules.attendance_kiosk_manual === true}
         onSession={setSession} onUnavailable={onUnavailable} /> : <>
-        <section className="studio-card studio-capture" aria-label="Scanner workspace">
-          <h2>Scan a Church ID</h2>
+        <section className="studio-card studio-capture studio-capture-empty" aria-label="Scanner workspace">
           <div className="studio-camera studio-camera-idle">
-            <ScanLine size={38} aria-hidden="true" />
+            <ScanLine size={48} aria-hidden="true" />
             <p>Choose an open attendance session to begin.</p>
           </div>
         </section>

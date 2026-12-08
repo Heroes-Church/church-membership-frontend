@@ -35,6 +35,7 @@ const RegistrationLayout = ({
                 className="text-center"
                 logoOnly
                 compact={isSidebarCollapsed}
+                classic
               />
             </button>
           </div>

@@ -13,22 +13,28 @@ import AdminMembers from './pages/AdminMembers';
 import MinistryManagement from './pages/MinistryManagement';
 import AuditTrail from './pages/AuditTrail';
 import AccessManagement from './pages/AccessManagement';
-import AdminAttendance from './pages/AdminAttendance';
 import DashboardLayout from './components/layout/DashboardLayout';
 import DigitalChurchId from './pages/DigitalChurchId';
 import MemberProfile from './pages/MemberProfile';
+import { PageSkeleton } from './components/common/PageLayout';
+import ToastViewport from './components/common/ToastViewport';
 
 const AttendanceKiosk = lazy(() => import('./pages/AttendanceKiosk'));
+const AdminAttendance = lazy(() => import('./pages/AdminAttendance'));
+const PublicAttendanceCheckIn = lazy(() => import('./pages/PublicAttendanceCheckIn'));
 
 function App() {
   return (
     <Router>
+      <ToastViewport />
       <Routes>
         <Route path="/" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/register/guest" element={<GuestRegister />} />
         <Route path="/verify-otp" element={<VerifyOtp />} />
         <Route path="/activate-visitor" element={<VisitorActivation />} />
+        <Route path="/c/:token" element={<Suspense fallback={<PageSkeleton label="Loading attendance check-in" variant="form" />}><PublicAttendanceCheckIn /></Suspense>} />
+        <Route path="/r/:token" element={<Suspense fallback={<PageSkeleton label="Loading attendance check-in" variant="form" />}><PublicAttendanceCheckIn /></Suspense>} />
         <Route element={<DashboardLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/church-id" element={<DigitalChurchId />} />
@@ -38,9 +44,9 @@ function App() {
           <Route path="/members" element={<MemberDirectory />} />
           <Route path="/admin/members" element={<AdminMembers />} />
           <Route path="/admin/ministries/:ministryId?" element={<MinistryManagement />} />
-          <Route path="/admin/attendance" element={<AdminAttendance />} />
+          <Route path="/admin/attendance" element={<Suspense fallback={<PageSkeleton label="Loading attendance" variant="table" />}><AdminAttendance /></Suspense>} />
           <Route path="/admin/attendance/kiosk" element={
-            <Suspense fallback={<p role="status">Loading attendance kiosk...</p>}>
+            <Suspense fallback={<PageSkeleton label="Loading attendance kiosk" variant="form" />}>
               <AttendanceKiosk />
             </Suspense>
           } />

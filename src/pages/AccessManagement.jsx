@@ -1,28 +1,51 @@
 import { useEffect, useRef, useState } from 'react';
-import { CircleAlert, CircleCheck, KeyRound, ShieldCheck, UsersRound } from 'lucide-react';
+import { KeyRound, Plus } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { MembersPanel, PermissionsPanel, RolesPanel } from '../components/admin/AccessPanels';
+import Skeleton from '../components/common/Skeleton';
+import StatusAlert from '../components/common/StatusAlert';
+import { showToast } from '../components/common/toast';
+import {
+  PageCard,
+  PageError,
+  PageHeader,
+  PageShell,
+  PageSkeleton,
+} from '../components/common/PageLayout';
 import { apiRequest, getJson, getToken } from '../services/api';
 import './AccessManagement.css';
 
 const accessPath = '/api/v1/admin/access';
 
-const tabs = [
-  { id: 'members', label: 'Member access', icon: UsersRound },
-  { id: 'roles', label: 'Roles', icon: ShieldCheck },
-  { id: 'permissions', label: 'Permissions', icon: KeyRound },
+const views = [
+  { id: 'role', label: 'By Role' },
+  { id: 'user', label: 'By User' },
 ];
 
 const byLabel = (first, second) => first.label.localeCompare(second.label);
 
-function Editor() {
+function Editor({ currentUser }) {
   const [data, setData] = useState(null);
-  const [tab, setTab] = useState('members');
+  const [view, setView] = useState('role');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   const [attempt, setAttempt] = useState(0);
-  const tabButtons = useRef({});
+  const [createRoleOpen, setCreateRoleOpen] = useState(false);
+  const [permissionCatalogOpen, setPermissionCatalogOpen] = useState(false);
+  const viewButtons = useRef({});
+  const permissionCatalogRef = useRef(null);
   const token = getToken();
+  const canCreateMember = currentUser.effectivePermissions?.includes('members.create');
+  const pageTitle = view === 'role' ? 'Permissions & Roles' : 'User Management';
+  const pageDescription = view === 'role'
+    ? 'Configure access levels and permissions for church roles and individual users.'
+    : 'Manage member accounts, roles, and access to church systems.';
+
+  useEffect(() => {
+    if (permissionCatalogOpen) {
+      permissionCatalogRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [permissionCatalogOpen]);
 
   useEffect(() => {
     let active = true;
@@ -34,22 +57,27 @@ function Editor() {
     return () => { active = false; };
   }, [attempt, token]);
 
-  function goToTab(id, focus = false) {
-    if (tab === id || busy) return;
-    setTab(id);
+  function goToView(id, focus = false) {
+    if (view === id || busy) return;
+    setView(id);
     setNotice(null);
-    if (focus) tabButtons.current[id]?.focus();
+    if (focus) viewButtons.current[id]?.focus();
   }
 
-  function handleTabKey(event, index) {
+  function handleViewKey(event, index) {
     let next;
-    if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
-    if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+    if (event.key === 'ArrowLeft') next = (index + views.length - 1) % views.length;
+    if (event.key === 'ArrowRight') next = (index + 1) % views.length;
     if (event.key === 'Home') next = 0;
-    if (event.key === 'End') next = tabs.length - 1;
+    if (event.key === 'End') next = views.length - 1;
     if (next === undefined) return;
     event.preventDefault();
-    goToTab(tabs[next].id, true);
+    goToView(views[next].id, true);
+  }
+
+  function goToPermissionManagement(target) {
+    goToView('role', true);
+    if (target === 'permissions') setPermissionCatalogOpen(true);
   }
 
   async function mutate(path, method, body, update, message) {
@@ -61,6 +89,7 @@ function Editor() {
       setAttempt(value => value + 1);
       window.dispatchEvent(new Event('heroes-access-changed'));
       setNotice({ message });
+      showToast({ title: 'Changes saved', description: message, variant: 'success' });
       return result ?? true;
     } catch (error) {
       setNotice({ error: true, message: error.message });
@@ -98,49 +127,78 @@ function Editor() {
       permissions: [...current.permissions, { id, ...permission }].sort(byLabel),
     }, `${permission.label} is available to assign.`);
 
-  return <div className="access-page">
-    <header className="access-intro">
-      <span className="access-icon access-icon-large"><ShieldCheck aria-hidden="true" size={25} /></span>
-      <div>
-        <h2>Manage church access</h2>
-        <p>Choose what each person can see and do in the church system.</p>
-      </div>
-    </header>
+  return <PageShell className="access-page">
+    <PageHeader title={pageTitle} description={pageDescription} />
 
-    {data && <div className="access-tablist" role="tablist" aria-label="Access settings">
-      {tabs.map(({ id, label, icon: Icon }, index) => (
-        <button key={id} id={`access-tab-${id}`} type="button" role="tab" aria-selected={tab === id}
-          aria-controls={`access-panel-${id}`} aria-disabled={busy || undefined} tabIndex={tab === id ? 0 : -1}
-          ref={node => { tabButtons.current[id] = node; }} onClick={() => goToTab(id)}
-          onKeyDown={event => handleTabKey(event, index)}>
-          <Icon aria-hidden="true" size={18} />{label}
-        </button>
-      ))}
-    </div>}
+    <PageCard className="access-workspace">
+      {data && <div className="access-view-toolbar">
+        <div className="access-tablist" role="tablist" aria-label="Permission assignment mode">
+        {views.map(({ id, label }, index) => (
+          <button key={id} id={`access-tab-${id}`} type="button" role="tab" aria-selected={view === id}
+            aria-controls={`access-panel-${id}`} aria-disabled={busy || undefined} tabIndex={view === id ? 0 : -1}
+            ref={node => { viewButtons.current[id] = node; }} onClick={() => goToView(id)}
+            onKeyDown={event => handleViewKey(event, index)}>
+            {label}
+          </button>
+        ))}
+        </div>
+        {view === 'role' ? (
+          <div className="access-page-actions">
+            <button type="button" className="access-secondary" disabled={busy}
+              onClick={() => setPermissionCatalogOpen(true)}>
+              <KeyRound aria-hidden="true" size={15} /> New Permission
+            </button>
+            <button type="button" className="access-header-action" disabled={busy}
+              onClick={() => setCreateRoleOpen(true)}>
+              <Plus aria-hidden="true" size={15} /> Create Role
+            </button>
+          </div>
+        ) : canCreateMember ? (
+          <Link to="/admin/members" state={{ openCreateMember: true }} className="access-header-action">
+            <Plus aria-hidden="true" size={15} /> Add Member
+          </Link>
+        ) : null}
+      </div>}
 
-    {notice && <div className={`access-notice ${notice.error ? 'access-notice-error' : ''}`} role={notice.error ? 'alert' : 'status'}>
-      {notice.error ? <CircleAlert aria-hidden="true" size={18} /> : <CircleCheck aria-hidden="true" size={18} />}
-      <span>{notice.message}</span>
-      {!data && <button type="button" className="access-link" onClick={() => {
-        setNotice(null);
-        setAttempt(value => value + 1);
-      }}>Try again</button>}
-    </div>}
+      {notice && <div className="mb-4">
+        <StatusAlert
+          variant={notice.error ? 'error' : 'success'}
+          title={notice.error ? (data ? 'Could not save changes' : 'Could not load access settings') : 'Access settings updated'}
+          description={notice.message}
+          action={!data && <button type="button" className="access-link" onClick={() => {
+            setNotice(null);
+            setAttempt(value => value + 1);
+          }}>Try again</button>}
+        />
+      </div>}
 
-    {data ? tabs.map(({ id }) => (
-      <section key={id} id={`access-panel-${id}`} role="tabpanel" aria-labelledby={`access-tab-${id}`} hidden={tab !== id}>
-        {id === 'members' && <MembersPanel data={data} busy={busy} save={saveMember} goToTab={target => goToTab(target, true)} />}
-        {id === 'roles' && <RolesPanel data={data} busy={busy} create={createRole} save={saveRole} goToTab={target => goToTab(target, true)} />}
-        {id === 'permissions' && <PermissionsPanel data={data} busy={busy} create={createPermission} />}
-      </section>
-    )) : !notice && <p className="access-muted" role="status">Loading access settings…</p>}
-  </div>;
+      {data ? <>
+        <section id="access-panel-role" role="tabpanel" aria-labelledby="access-tab-role" hidden={view !== 'role'}>
+          <RolesPanel data={data} busy={busy} create={createRole} save={saveRole}
+            goToTab={goToPermissionManagement} createOpen={createRoleOpen}
+            onCreateOpen={() => setCreateRoleOpen(true)}
+            onCreateClose={() => setCreateRoleOpen(false)} />
+          <details ref={permissionCatalogRef} className="access-catalog-disclosure" open={permissionCatalogOpen}
+            onToggle={event => setPermissionCatalogOpen(event.currentTarget.open)}>
+            <summary>Permission catalog &amp; new permissions</summary>
+            <PermissionsPanel data={data} busy={busy} create={createPermission} />
+          </details>
+        </section>
+        <section id="access-panel-user" role="tabpanel" aria-labelledby="access-tab-user" hidden={view !== 'user'}>
+          <MembersPanel data={data} busy={busy} save={saveMember} goToTab={goToPermissionManagement} />
+        </section>
+      </> : !notice && <div className="space-y-4 py-4" role="status" aria-busy="true">
+        <span className="sr-only">Loading access settings</span>
+        {[0, 1, 2].map(item => <Skeleton key={item} className="h-16 w-full" />)}
+      </div>}
+    </PageCard>
+  </PageShell>;
 }
 
 export default function AccessManagement() {
   const { currentUser, isLoadingCurrentUser } = useOutletContext();
-  if (isLoadingCurrentUser) return <p role="status">Checking access…</p>;
-  if (!currentUser) return <p role="alert"><Link className="access-link" to="/">Sign in</Link> to manage access.</p>;
+  if (isLoadingCurrentUser) return <PageSkeleton label="Checking administrator access" />;
+  if (!currentUser) return <PageShell><PageError><Link className="access-link" to="/">Sign in</Link> to manage access.</PageError></PageShell>;
   if (currentUser.modules?.access_management !== true) return <p role="alert">Role management permission is required.</p>;
-  return <Editor key={currentUser.id} />;
+  return <Editor key={currentUser.id} currentUser={currentUser} />;
 }

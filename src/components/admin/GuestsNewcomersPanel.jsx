@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link2 } from 'lucide-react';
+import SideDrawer from '../common/SideDrawer';
+import StatusAlert from '../common/StatusAlert';
+import { showToast } from '../common/toast';
 import VisitorAccountPanel from './VisitorAccountPanel';
+import './GuestsNewcomersPanel.css';
 import {
   enrollmentPermissions as access, enrollVisitor, recordVisitorWillingness,
   changeVisitorArchive, findVisitorDuplicates, registerVisitor, updateVisitor, updateVisitorClassification, visitorListPath, visitorPath,
@@ -101,13 +105,15 @@ function VisitorDialog({ id, initialAction, permissions, onClose, onUpdate, onVi
     setForm(null);
     setNotice(message);
     setRevision((value) => value + 1);
+    showToast({ title: message, variant: 'success' });
     onUpdate();
   }
 
-  return <EnrollmentDialog title={visitor?.name || 'Visitor'} onClose={onClose}>
+  return <SideDrawer title={visitor?.name || 'Visitor'} description="Visitor details and membership progress."
+    onClose={onClose} open>
     <RequestError error={result?.error} />
     {!result && <p role="status" className="text-sm">Loading visitor…</p>}
-    {notice && <p role="status" className="mb-3 text-sm text-emerald-800">{notice}</p>}
+    {notice && <div className="mb-4"><StatusAlert variant="success" title={notice} /></div>}
     {visitor && <>
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
         <div><dt className="font-semibold">Visitor ID</dt><dd>#{visitor.id}</dd></div>
@@ -150,7 +156,15 @@ function VisitorDialog({ id, initialAction, permissions, onClose, onUpdate, onVi
       {form === archiveAction && canChangeArchive && <EnrollmentForm label={archiveLabel}
         fields={[{ ...reasonField, required: true }]}
         save={(values) => changeVisitorArchive(id, archiveAction, values)}
-        onCancel={() => setForm(null)} onSaved={() => saved(archived ? 'Visitor restored.' : 'Visitor archived.')}>
+        onCancel={() => setForm(null)} onSaved={() => saved(archived ? 'Visitor restored.' : 'Visitor archived.')}
+        confirmation={{
+          title: archived ? 'Restore this visitor?' : 'Archive this visitor?',
+          description: archived
+            ? 'This visitor will return to the active directory. Their existing history will remain available.'
+            : 'This visitor will be removed from the active directory, but their history and any linked account will be retained.',
+          confirmLabel: archiveLabel,
+          variant: archived ? 'info' : 'destructive',
+        }}>
         <p className="text-sm">{archived ? 'Return this visitor to the active directory.' :
           'Archive this visitor and retain their history and any linked account.'}</p>
       </EnrollmentForm>}
@@ -181,7 +195,7 @@ function VisitorDialog({ id, initialAction, permissions, onClose, onUpdate, onVi
         <p className="text-sm">The visitor will start at the first approved stage. Membership approval is a separate decision.</p>
       </EnrollmentForm>}
     </>}
-  </EnrollmentDialog>;
+  </SideDrawer>;
 }
 
 export default function GuestsNewcomersPanel({ permissions, revision, onUpdate, onViewEnrollment }) {
@@ -217,7 +231,7 @@ export default function GuestsNewcomersPanel({ permissions, revision, onUpdate, 
     return () => clearTimeout(timer);
   }, [search]);
 
-  return <section className="rounded-lg border border-gray-200 bg-white p-4 sm:p-6">
+  return <section className="guests-directory rounded-xl border border-gray-200 bg-white p-4 sm:p-6">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="text-lg font-semibold">Guests &amp; Newcomers</h2>
       <div className="flex flex-wrap gap-2">
@@ -264,29 +278,31 @@ export default function GuestsNewcomersPanel({ permissions, revision, onUpdate, 
           </select>
         </label>}
       </div>
-      {notice && <p role="status" className="mb-2 text-sm text-emerald-800">{notice}</p>}
+      {notice && <div className="mb-3"><StatusAlert variant="success" title={notice} /></div>}
       <RequestError error={result?.error} />
       {!result && <p className="py-6 text-center text-sm" role="status">Loading visitors…</p>}
-      <div role="region" tabIndex={0} aria-label="Visitor table" className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-left text-sm">
-          <thead><tr className="border-b border-gray-200 text-gray-600">
+      <div role="region" tabIndex={0} aria-label="Visitor table" className="guests-table-wrap">
+        <table className="guests-table">
+          <thead><tr>
             {['Visitor Name / ID', ...(canContact ? ['Contact'] : []), 'Visitor Classification', 'Registration Date', 'Enrollment Status', 'Current Stage', 'Actions']
-              .map((title) => <th scope="col" key={title} className="px-3 py-2">{title}</th>)}
+              .map((title) => <th scope="col" key={title}>{title}</th>)}
           </tr></thead>
           <tbody>
           {response?.data.length === 0 && <tr><td colSpan={canContact ? 7 : 6} className="py-6 text-center text-sm text-gray-600">
             {search || classification || enrollment !== 'any' ? 'No visitors match your search and filters.' :
               archived ? 'No archived visitors.' : 'No visitor records yet.'}
           </td></tr>}
-          {response?.data.map((visitor) => <tr key={visitor.id} className="border-b border-gray-100">
-            <th scope="row" className="px-3 py-2 font-medium">{visitor.name}<span className="block text-xs text-gray-600">#{visitor.id}</span></th>
-            {canContact && <td className="px-3 py-2"><span className="block break-words">{visitor.email || 'Email not recorded'}</span>
+          {response?.data.map((visitor) => <tr key={visitor.id}>
+            <th scope="row"><button type="button" className="guests-name" onClick={() => setSelected({ id: visitor.id, action: null })}>
+              {visitor.name || 'Unnamed visitor'}<span>#{visitor.id}</span>
+            </button></th>
+            {canContact && <td><span className="block break-words">{visitor.email || 'Email not recorded'}</span>
               <span className="block">{visitor.phone_number || 'Phone not recorded'}</span></td>}
-            <td className="px-3 py-2">{statusLabel(visitor.classification)}</td>
-            <td className="px-3 py-2">{enrollmentDate(visitor.registered_at) || 'Not recorded'}</td>
-            <td className="px-3 py-2">{statusLabel(visitor.enrollment?.status) || 'Not enrolled'}</td>
-            <td className="px-3 py-2">{visitor.enrollment ? visitor.enrollment.current_stage_label || 'Unavailable' : '—'}</td>
-            <td className="px-3 py-2"><div className="flex flex-wrap gap-2">
+            <td>{statusLabel(visitor.classification)}</td>
+            <td>{enrollmentDate(visitor.registered_at) || 'Not recorded'}</td>
+            <td>{statusLabel(visitor.enrollment?.status) || 'Not enrolled'}</td>
+            <td>{visitor.enrollment ? visitor.enrollment.current_stage_label || 'Unavailable' : '—'}</td>
+            <td><div className="flex flex-wrap gap-2">
               <EnrollmentButton onClick={() => setSelected({ id: visitor.id, action: null })}>View Visitor</EnrollmentButton>
               {canEnroll && visitor.eligibility?.can_enroll && visitor.willingness?.willing && visitor.willingness.id &&
                 <EnrollmentButton onClick={() => setSelected({ id: visitor.id, action: 'enroll' })}>
@@ -311,6 +327,7 @@ export default function GuestsNewcomersPanel({ permissions, revision, onUpdate, 
         setEnrollment('any');
         setPage(1);
         setNotice('Visitor registered.');
+        showToast({ title: 'Visitor registered', description: `${record.name} was added to the visitor directory.` });
         if (permissions.includes(access.provisionAccount)) setSelected({ id: record.id, action: null });
         onUpdate();
       }} />}

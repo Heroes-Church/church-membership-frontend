@@ -1,21 +1,85 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { CircleUserRound, IdCard, LayoutDashboard, LogOut } from 'lucide-react';
+import {
+  CircleUserRound,
+  IdCard,
+  LayoutDashboard,
+  Search,
+  UserRoundPlus,
+} from 'lucide-react';
 import ChurchBrand from '../common/ChurchBrand';
+import { PageSkeleton } from '../common/PageLayout';
 import AdminSidebar from '../admin/AdminSidebar';
-import AdminSidebarSkeleton from '../admin/AdminSidebarSkeleton';
+import { adminNavigationSections } from '../admin/adminNavigation';
+import DashboardTopBar from './DashboardTopBar';
+import GlobalSearchDialog from './GlobalSearchDialog';
 import { useAuthorization } from '../../hooks/useAuthorization';
 import { permitsRoute, workspaceRoutes } from '../../services/authorization';
+import { getToken } from '../../services/api';
+
+const getSearchItems = (user, hasWorkspace) => {
+  if (!hasWorkspace) {
+    return [
+      { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
+      ...(permitsRoute(user, '/admin/members')
+        ? [{ label: 'Member Management', to: '/admin/members', icon: UserRoundPlus }]
+        : []),
+    ];
+  }
+
+  return [
+    ...adminNavigationSections.flatMap((section) =>
+      section.items
+        .filter(({ to }) => to && permitsRoute(user, to))
+        .map(({ label, to, icon }) => ({
+          label,
+          to,
+          icon,
+          group: section.title || 'Navigation',
+        })),
+    ),
+  ];
+};
+
+const getPageSkeletonVariant = (pathname) => {
+  const path = pathname.toLowerCase().replace(/\/+$/, '') || '/';
+  if (path === '/dashboard') return 'dashboard';
+  if (path === '/profile') return 'profile';
+  if (path === '/settings') return 'form';
+  if (path === '/admin/attendance/kiosk') return 'form';
+  if (
+    ['/admin/members', '/admin/attendance', '/admin/access', '/admin/audit-logs', '/members']
+      .some((route) => path === route || path.startsWith(`${route}/`))
+  ) {
+    return 'table';
+  }
+  return 'content';
+};
 
 const DashboardLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
-  const { status, user: currentUser, workspaceUser, retry, signOut } = useAuthorization(location.pathname);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() =>
+    window.matchMedia('(max-width: 639px)').matches,
+  );
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const {
+    status,
+    user: currentUser,
+    workspaceUser,
+    retry,
+    signOut,
+  } = useAuthorization(location.pathname);
   const isLoadingCurrentUser = status === 'loading';
-  const hasWorkspace = workspaceRoutes.some(path => permitsRoute(workspaceUser, path));
+  const hasWorkspace = workspaceRoutes.some((path) =>
+    permitsRoute(workspaceUser, path),
+  );
   const canOpenRoute = permitsRoute(currentUser, location.pathname);
-  const kiosk = location.pathname.toLowerCase().replace(/\/+$/, '') === '/admin/attendance/kiosk';
+  const isAttendanceKiosk =
+    location.pathname.toLowerCase().replace(/\/+$/, '') ===
+    '/admin/attendance/kiosk';
+  const searchItems = getSearchItems(currentUser, hasWorkspace);
 
   async function handleSignOut() {
     if (signingOut) return;
@@ -33,109 +97,145 @@ const DashboardLayout = () => {
     }
   }
 
-  if (kiosk && status === 'unauthenticated') return <Navigate to="/" replace />;
-  if (kiosk && status === 'authenticated' && canOpenRoute) {
+  useEffect(() => {
+    const handleSearchShortcut = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setIsSearchOpen(true);
+      }
+    };
+
+    window.addEventListener('keydown', handleSearchShortcut);
+    return () => window.removeEventListener('keydown', handleSearchShortcut);
+  }, []);
+
+  if (isAttendanceKiosk && status === 'unauthenticated') {
+    return <Navigate to="/" replace />;
+  }
+  if (isAttendanceKiosk && status === 'authenticated' && canOpenRoute) {
     return <Outlet context={{ currentUser, signOut: handleSignOut }} />;
   }
-  const pageTitles = {
-    '/dashboard': 'Dashboard',
-    '/profile': 'My Profile',
-    '/church-id': 'My Church ID',
-    '/account/link-requests': 'My Account',
-    '/members': 'Members',
-    '/admin/members': 'Member Management',
-    '/admin/attendance': 'Attendance',
-    '/admin/audit-logs': 'Audit Logs',
-    '/admin/access': 'Roles & Permissions',
-    '/settings': 'Settings',
-  };
-  const pageTitle = location.pathname.startsWith('/admin/ministries') ? 'Ministry Management' :
-    pageTitles[location.pathname] ||
-    location.pathname.split('/').filter(Boolean).pop() ||
-    'Dashboard';
 
   return (
     <div className="flex h-screen w-full bg-gray-50 font-sans">
-      {isLoadingCurrentUser && !workspaceUser ? (
-        <AdminSidebarSkeleton />
-      ) : hasWorkspace ? (
-        <AdminSidebar user={workspaceUser} />
-      ) : (
-        <aside className="flex h-screen w-16 shrink-0 flex-col border-r border-gray-200 bg-white sm:w-56">
-          <div className="border-b border-gray-100 px-2 py-6 text-center sm:px-6">
-            <div className="sm:hidden"><ChurchBrand logoOnly compact /></div>
-            <div className="hidden sm:block"><ChurchBrand logoOnly /></div>
+      {isLoadingCurrentUser ? (
+        <aside
+          aria-label="Primary navigation"
+          className={`flex h-screen shrink-0 flex-col border-r border-gray-200 bg-white transition-[width] ${
+            isSidebarCollapsed ? 'w-16' : 'w-64'
+          }`}
+        >
+          <div className="flex h-[70px] shrink-0 items-center justify-center border-b border-gray-100 px-2">
+            <ChurchBrand logoOnly compact={isSidebarCollapsed} />
           </div>
-
-          <nav aria-label="Main navigation" className="min-h-0 flex-1 overflow-y-auto p-2 sm:p-4">
+        </aside>
+      ) : hasWorkspace ? (
+        <AdminSidebar
+          user={workspaceUser}
+          isCollapsed={isSidebarCollapsed}
+          onOpenSearch={() => setIsSearchOpen(true)}
+          onLogout={handleSignOut}
+          signingOut={signingOut}
+        />
+      ) : (
+        <aside
+          className={`flex h-screen shrink-0 flex-col border-r border-gray-200 bg-white transition-[width] ${
+            isSidebarCollapsed ? 'w-16' : 'w-56'
+          }`}
+        >
+          <div className="flex h-[70px] shrink-0 items-center justify-center border-b border-gray-100 px-2">
+            <ChurchBrand logoOnly compact={isSidebarCollapsed} />
+          </div>
+          <nav aria-label="Main navigation" className="flex-1 p-2">
+            <button
+              type="button"
+              onClick={() => setIsSearchOpen(true)}
+              aria-label="Search pages"
+              title={isSidebarCollapsed ? 'Search' : undefined}
+              className={`mb-2 flex h-9 w-full items-center rounded-md border border-gray-200 text-gray-500 hover:bg-gray-50 ${
+                isSidebarCollapsed ? 'justify-center' : 'gap-2 px-2'
+              }`}
+            >
+              <Search aria-hidden="true" size={15} />
+              {!isSidebarCollapsed && <span className="text-sm">Search</span>}
+            </button>
             <Link
               to="/dashboard"
-              aria-current={
-                location.pathname === '/dashboard' ? 'page' : undefined
-              }
-              className={`mb-2 flex items-center justify-center gap-2 rounded-md p-3 font-medium transition-colors sm:justify-start ${
+              aria-current={location.pathname === '/dashboard' ? 'page' : undefined}
+              aria-label={isSidebarCollapsed ? 'Dashboard' : undefined}
+              title={isSidebarCollapsed ? 'Dashboard' : undefined}
+              className={`mb-2 flex min-h-9 items-center rounded-md text-sm font-medium transition-colors ${
+                isSidebarCollapsed ? 'justify-center' : 'gap-2 px-2'
+              } ${
                 location.pathname === '/dashboard'
                   ? 'bg-heroes-light text-heroes-green'
                   : 'text-gray-600 hover:bg-gray-100'
               }`}
             >
-              <LayoutDashboard size={18} className="shrink-0" aria-hidden="true" />
-              <span className="sr-only sm:not-sr-only">Dashboard</span>
+              <LayoutDashboard aria-hidden="true" size={15} />
+              {!isSidebarCollapsed && 'Dashboard'}
             </Link>
-            {currentUser && (
-              <Link
-                to="/profile"
-                aria-current={location.pathname === '/profile' ? 'page' : undefined}
-                className={`mb-2 flex items-center justify-center gap-2 rounded-md p-3 font-medium transition-colors sm:justify-start ${
-                  location.pathname === '/profile'
-                    ? 'bg-heroes-light text-heroes-green'
-                    : 'text-gray-600 hover:bg-gray-100'
-                }`}
-              >
-                <CircleUserRound size={18} className="shrink-0" aria-hidden="true" />
-                <span className="sr-only sm:not-sr-only">My Profile</span>
-              </Link>
-            )}
-            {currentUser?.modules?.church_id && (
+            {permitsRoute(currentUser, '/church-id') && (
               <Link
                 to="/church-id"
                 aria-current={location.pathname === '/church-id' ? 'page' : undefined}
-                className={`mb-2 flex items-center justify-center gap-2 rounded-md p-3 font-medium transition-colors sm:justify-start ${
+                aria-label={isSidebarCollapsed ? 'My Church ID' : undefined}
+                title={isSidebarCollapsed ? 'My Church ID' : undefined}
+                className={`mb-2 flex min-h-9 items-center rounded-md text-sm font-medium transition-colors ${
+                  isSidebarCollapsed ? 'justify-center' : 'gap-2 px-2'
+                } ${
                   location.pathname === '/church-id'
                     ? 'bg-heroes-light text-heroes-green'
                     : 'text-gray-600 hover:bg-gray-100'
                 }`}
               >
-                <IdCard size={18} className="shrink-0" aria-hidden="true" />
-                <span className="sr-only sm:not-sr-only">My Church ID</span>
+                <IdCard aria-hidden="true" size={15} />
+                {!isSidebarCollapsed && 'My Church ID'}
               </Link>
             )}
 
           </nav>
+          <div className="shrink-0 border-t border-gray-100 p-2">
+            <Link
+              to="/profile"
+              aria-current={location.pathname === '/profile' ? 'page' : undefined}
+              aria-label={isSidebarCollapsed ? 'Profile' : undefined}
+              title={isSidebarCollapsed ? 'Profile' : undefined}
+              className={`flex min-h-9 items-center rounded-md text-sm font-medium transition-colors ${
+                isSidebarCollapsed ? 'justify-center' : 'gap-2 px-2'
+              } ${
+                location.pathname === '/profile'
+                  ? 'bg-heroes-light text-heroes-green'
+                  : 'text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              <CircleUserRound aria-hidden="true" size={15} />
+              {!isSidebarCollapsed && 'Profile'}
+            </Link>
+          </div>
         </aside>
       )}
 
       <div className="flex flex-1 flex-col overflow-hidden">
-        <header className="z-10 flex h-16 items-center justify-between border-b border-gray-200 bg-white px-4 shadow-sm sm:px-8">
-          {location.pathname.startsWith('/admin/ministries') ? <p className="text-sm font-semibold text-gray-700">{pageTitle}</p> :
-          <h1 className="text-xl font-semibold capitalize text-gray-800">
-            {pageTitle}
-          </h1>}
-          {currentUser && (
-            <button
-              type="button"
-              onClick={handleSignOut}
-              disabled={signingOut}
-              className="ml-auto inline-flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-heroes-dark hover:bg-heroes-light disabled:opacity-60"
-            >
-              <LogOut size={16} aria-hidden="true" />
-              {signingOut ? 'Signing out…' : 'Sign out'}
-            </button>
-          )}
-        </header>
+        <DashboardTopBar
+          currentUser={currentUser}
+          isSidebarCollapsed={isSidebarCollapsed}
+          onToggleSidebar={() =>
+            setIsSidebarCollapsed((current) => !current)
+          }
+          onOpenSearch={() => setIsSearchOpen(true)}
+          onLogout={handleSignOut}
+          signingOut={signingOut}
+          hasSession={Boolean(getToken())}
+        />
 
         <main className="thin-scrollbar flex-1 overflow-x-hidden overflow-y-auto px-3 py-5 sm:p-8">
-          {status === 'loading' && <p role="status">Checking access…</p>}
+          {status === 'loading' && (
+            <PageSkeleton
+              label="Loading page"
+              variant={getPageSkeletonVariant(location.pathname)}
+            />
+          )}
           {status === 'unauthenticated' && <p role="status"><Link to="/" className="underline">Sign in</Link> to continue.</p>}
           {status === 'error' && <p role="alert">Unable to verify access. <button type="button" onClick={retry} className="underline">Try again</button></p>}
           {(status === 'unauthorized' || (status === 'authenticated' && !canOpenRoute)) &&
@@ -143,6 +243,11 @@ const DashboardLayout = () => {
           {status === 'authenticated' && canOpenRoute && <Outlet context={{ currentUser, isLoadingCurrentUser }} />}
         </main>
       </div>
+      <GlobalSearchDialog
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        items={searchItems}
+      />
     </div>
   );
 };
