@@ -1,45 +1,9 @@
-import { BadgeCheck, UsersRound, ShieldCheck, CalendarDays, Megaphone, QrCode, Zap, CalendarClock, ClipboardList, Expand, HandHeart, House, UserRound } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { ArrowRight, BadgeCheck, UsersRound, ShieldCheck, CalendarDays, Megaphone, QrCode, CalendarClock, ClipboardList, HandHeart } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { expressMembershipInterest } from '../../services/membershipEnrollmentApi';
+import { announcementCategory, relativeAnnouncementDate } from '../../services/dashboardHelpers';
 import { Card, Action, Mutation, Status, date, useDashboardData } from './Shared';
-import QRCode from './qr/index.js';
-
-function DigitalId({memberName}) {
-  const dialog = useRef(null);
-  const {data,error} = useDashboardData('attendance/my-id');
-  if (!data) return <Status error={error}/>;
-  const id = data.data;
-  let image;
-  if (id.qr_payload && id.credential_status === 'active') {
-    const qr = new QRCode(-1, 1);
-    qr.addData(id.qr_payload);
-    qr.make();
-    const side = qr.getModuleCount();
-    const pixels = qr.modules.flatMap((row,y) => row.map((dark,x) => dark ? 'M'+x+' '+y+'h1v1h-1z' : '')).join('');
-    image = <svg role="img" aria-label="Digital church ID for staff to scan" viewBox={[-4,-4,side+8,side+8].join(' ')} className="mx-auto block h-auto w-full" shapeRendering="crispEdges">
-      <rect x="-4" y="-4" width={side+8} height={side+8} fill="white"/><path d={pixels}/></svg>;
-  }
-  const name = id.display_name || memberName;
-  const initials = (name || '').trim().split(/\s+/).filter(Boolean).filter((_,i,parts)=>i===0 || i===parts.length-1).map(part=>part[0]).join('');
-  return <div className="mx-auto max-w-sm text-center">
-    <article className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
-      <header className="space-y-4 bg-heroes-green p-6 text-left text-white">
-        <div className="flex items-center justify-between"><strong>Digital Church ID</strong><ShieldCheck aria-hidden="true"/></div>
-        <div className="flex items-center gap-3"><span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-full bg-white/15 text-xl font-bold">{initials}</span>
-          <div><h4 className="text-lg font-bold">{name}</h4><p>{id.classification || 'Church member'}</p><p>{id.attendance_reference}</p></div></div>
-      </header>
-      <div className="space-y-4 p-5">{image ? <>
-        <div className="mx-auto max-w-56 rounded-xl border border-gray-200 p-2">{image}</div>
-        <strong className="block text-base">Present for attendance</strong><p>Show this QR code to the authorized attendance team.</p>
-      </> : <p>Credential status · {id.credential_status.replaceAll('_',' ')}. Contact the attendance team for assistance.</p>}
-      <footer className="border-t border-gray-200 pt-4 text-xs text-heroes-dark">HeroesCIMS Digital Identity</footer></div>
-    </article>
-    {image && <><button className="mt-4 inline-flex items-center gap-2 rounded-full border px-4 py-2" onClick={()=>dialog.current?.showModal()}><Expand size={16}/>Enlarge QR</button>
-      <dialog ref={dialog} aria-label="Enlarged church ID QR code" className="fixed inset-0 m-auto w-[min(90vw,65vh,36rem)] rounded-2xl bg-white p-4 backdrop:bg-black/60">
-        {image}<p className="my-3">{name}</p><Action onClick={()=>dialog.current.close()}>Close enlarged QR</Action>
-      </dialog></>}
-  </div>;
-}
 
 function History({zone}) {
   const [page,setPage] = useState(1);
@@ -177,44 +141,254 @@ function GuestMembershipJourney({ d, refresh }) {
   return <Card icon={ShieldCheck} title="My Account Status"><p>You are signed in with Guest access. No pending link confirmations.</p></Card>;
 }
 
+function MemberPanel({ title, subtitle, icon: Icon, action, children, className = '' }) {
+  return (
+    <section className={`h-full min-w-0 overflow-hidden rounded-[var(--radius)] border border-border bg-card text-card-foreground shadow-sm ${className}`}>
+      <header className="flex min-h-[4.25rem] items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          {Icon && (
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-heroes-light text-heroes-green">
+              <Icon size={16} aria-hidden="true" />
+            </span>
+          )}
+          <div className="min-w-0">
+            <h3 className="truncate text-sm font-semibold text-card-foreground">{title}</h3>
+            {subtitle && <p className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle}</p>}
+          </div>
+        </div>
+        {action && (
+          <Link to={action.to} className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline">
+            {action.label}<ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        )}
+      </header>
+      <div className="p-4 text-sm text-card-foreground sm:p-5">{children}</div>
+    </section>
+  );
+}
+
+function MemberEmptyState({ icon: Icon, title, description, className = '' }) {
+  return (
+    <div className={`grid min-h-48 place-items-center rounded-xl border border-dashed border-border bg-muted/20 px-5 py-8 text-center ${className}`}>
+      <div className="flex max-w-sm flex-col items-center">
+        <span className="mb-3 grid size-12 place-items-center rounded-xl bg-heroes-light text-heroes-green">
+          <Icon size={22} aria-hidden="true" />
+        </span>
+        <h4 className="text-sm font-semibold text-card-foreground">{title}</h4>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p>
+      </div>
+    </div>
+  );
+}
+
+function MemberKpiCard({ label, value, detail, cta, icon: Icon, to, onClick }) {
+  const cardClasses =
+    'group flex h-full w-full flex-col justify-between rounded-xl border border-gray-200 bg-linear-to-t from-white to-gray-50 p-5 text-left shadow-sm transition hover:border-emerald-300 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-heroes-green';
+
+  const body = (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{label}</p>
+        {Icon && (
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-heroes-light text-heroes-green">
+            <Icon size={15} aria-hidden="true" />
+          </span>
+        )}
+      </div>
+      <div className="mt-3">
+        <p className="truncate text-xl font-semibold tracking-tight text-gray-900">{value}</p>
+        <p className="mt-1 text-xs leading-5 text-gray-500">{detail}</p>
+      </div>
+      {cta && (
+        <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-heroes-green group-hover:underline">
+          {cta}
+          <ArrowRight size={13} aria-hidden="true" />
+        </span>
+      )}
+    </>
+  );
+
+  if (to) {
+    return <Link to={to} className={cardClasses}>{body}</Link>;
+  }
+  if (onClick) {
+    return <button type="button" onClick={onClick} className={`${cardClasses} cursor-pointer`}>{body}</button>;
+  }
+  return <article className={cardClasses}>{body}</article>;
+}
+
 export default function MemberDashboard({d,refresh}) {
   const [detail,setDetail] = useState('');
   function open(name) { setDetail(name); requestAnimationFrame(()=>document.getElementById('member-detail')?.focus()); }
-  const shortcuts = [[CalendarDays,'My Attendance','Attendance History'],[HandHeart,'My Ministries','My Ministries'],[House,'My Lighthouse','My Lighthouse'],[UserRound,'My Profile','My Profile']];
-  if (d.guest) return <>
-    <GuestMembershipJourney d={d} refresh={refresh}/>
-    <AccountLinks d={d} refresh={refresh}/>
-  </>;
+  if (d.guest) return (
+    <div className="grid items-start gap-5 md:grid-cols-2">
+      <GuestMembershipJourney d={d} refresh={refresh}/>
+      {d.attendance && (
+        <MemberPanel title="My Visits" subtitle="Recorded church attendance" icon={CalendarDays}>
+          <p className="text-2xl font-semibold tabular-nums text-card-foreground">
+            {d.attendance.total_visits} {d.attendance.total_visits === 1 ? 'visit' : 'visits'}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {d.attendance.latest
+              ? `Latest · ${d.attendance.latest.service} (${date(d.attendance.latest.started_at, d.timezone)})`
+              : 'No linked visits recorded yet. Check in using the Sunday QR code while signed in.'}
+          </p>
+        </MemberPanel>
+      )}
+      <AccountLinks d={d} refresh={refresh}/>
+    </div>
+  );
 
-  return <>
-    {d.digital_id && <section className="rounded-2xl bg-heroes-green p-5 text-white md:col-span-2">
-      <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide">Your digital church ID</p>
-        <h3 className="mt-2 text-xl font-bold">Ready for Sunday?</h3><p className="mt-1 text-sm">Present your QR code to the attendance team.</p></div><QrCode size={32} aria-hidden="true"/></div>
-      <button className="mt-4 w-full rounded-xl bg-white px-4 py-3 font-semibold text-heroes-dark" onClick={()=>open('View Digital ID')}>Show My Church ID</button>
-    </section>}
-    <Card wide icon={Zap} title="Quick access"><div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{shortcuts.map(([Icon,label,target])=>
-      <button key={target} onClick={()=>open(target)} className="rounded-xl border border-gray-200 p-3 text-left font-semibold hover:bg-heroes-light"><Icon className="mb-2 text-heroes-green" size={20}/>{label}</button>)}</div></Card>
-    {detail && <div id="member-detail" tabIndex="-1" className="md:col-span-2"><Card title={detail}>
-      {detail==='View Digital ID' && <DigitalId memberName={d.name}/>}
-      {detail==='Attendance History' && <History zone={d.timezone}/>}
-      {detail==='My Ministries' && (d.ministries?.length ? <ul>{d.ministries.map(m=><li key={m.id}>{m.name}</li>)}</ul> : <p>No current ministry participation.</p>)}
-      {detail==='My Lighthouse' && (d.groups.length?d.groups.map(g=><p key={g.id}><strong>{g.name}</strong> {g.description}</p>):<p>No Lighthouse assigned.</p>)}
-      {detail==='My Profile' && <><dl>{Object.entries(d.profile).map(([k,v])=><div key={k}><dt className="font-medium">{k}</dt><dd>{v || 'Not recorded'}</dd></div>)}</dl><p>Contact the Membership team to complete or correct these details.</p></>}
-      <Action onClick={()=>setDetail('')}>Close</Action></Card></div>}
-    <Card icon={UsersRound} title="My Membership"><strong className="block text-2xl tracking-tight text-gray-900">{d.name}</strong><p>{d.membership || 'No membership status recorded.'}</p>
-      {d.enrolled && <div><p>Verified milestones</p>{d.milestones.length
-        ? <ul className="list-disc pl-5">{d.milestones.map((label,index)=><li key={index}>{label}</li>)}</ul>
-        : <p>No milestones verified yet.</p>}</div>}
-      {d.stage && <p>Current step · {d.stage}</p>}{d.groups.map(g=><p key={g.id}>{g.name}</p>)}</Card>
-    <Card icon={CalendarDays} title="My Sunday Attendance"><p>{d.latest ? date(d.latest.started_at,d.timezone,true)+' · '+d.latest.service : 'No attendance recorded yet.'}</p>
-      <Action onClick={()=>open('Attendance History')}>View attendance history</Action></Card>
+  const ministryNames = (d.ministries || []).map((m) => m.name);
 
-    <Card icon={Megaphone} title="Announcements">{d.announcements.length ? d.announcements.map(n=><div className="border-l-2 border-heroes-green pl-4" key={n.id}><strong>{n.title}</strong>
-      <p className="my-1 text-xs text-gray-500">{date(n.published_at,d.timezone)}</p><p>{n.body}</p></div>) : <p>No published announcements for you yet.</p>}</Card>
+  return (
+    <div className="space-y-6">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <MemberKpiCard
+          label="My Digital ID"
+          icon={QrCode}
+          value={d.digital_id ? 'Ready for Sunday' : 'Not issued yet'}
+          detail={d.digital_id ? 'Quick QR pass for Sunday check-in' : 'Contact the attendance team'}
+          cta={d.digital_id ? 'Open QR Pass' : null}
+          to={d.digital_id ? '/church-id' : null}
+        />
+        <MemberKpiCard
+          label="Sunday Attendance"
+          icon={CalendarDays}
+          value={d.latest ? date(d.latest.started_at, d.timezone) : 'No recent check-in'}
+          detail={d.latest ? d.latest.service : 'Bring your Digital ID this Sunday'}
+          cta="View attendance history"
+          onClick={() => open('Attendance History')}
+        />
+        <MemberKpiCard
+          label="My Ministries"
+          icon={HandHeart}
+          value={ministryNames.length ? `${ministryNames.length} ${ministryNames.length === 1 ? 'team' : 'teams'}` : 'Not serving yet'}
+          detail={ministryNames.length ? ministryNames.slice(0, 2).join(', ') : 'Explore a team to serve with'}
+          cta="View / Request to serve"
+          to="/my-ministries"
+        />
+        <MemberKpiCard
+          label="My Lighthouse"
+          icon={UsersRound}
+          value={d.groups?.length ? d.groups[0].name : 'Not assigned yet'}
+          detail={d.gathering
+            ? `Next · ${date(d.gathering.confirmed_gathering_at, d.timezone)}`
+            : d.groups?.length ? 'Small group fellowship' : 'Ask a leader to join a group'}
+          cta={d.groups?.length ? 'View group' : 'Find a group'}
+          to="/my-lighthouse"
+        />
+      </section>
 
-    <AccountLinks d={d} refresh={refresh}/>
-    {d.gathering && <Card icon={CalendarClock} title="Upcoming Lighthouse Gathering"><strong>{d.gathering.title}</strong><p>{date(d.gathering.confirmed_gathering_at,d.timezone,true)}</p></Card>}
-    {d.missing.length>0 && <Card icon={ClipboardList} title="Profile Completion Reminder"><p>Details to complete · {d.missing.join(', ')}</p><Action onClick={()=>open('My Profile')}>Review my profile</Action></Card>}
+      {detail && (
+        <div id="member-detail" tabIndex="-1">
+          <Card variant="dashboard" icon={detail === 'My Lighthouse' ? UsersRound : CalendarDays} title={detail}>
+            {detail === 'Attendance History' && <History zone={d.timezone} />}
+            {detail === 'My Lighthouse' && (d.groups.length
+              ? d.groups.map((g) => (
+                <div key={g.id} className="space-y-1">
+                  <strong className="text-base text-card-foreground">{g.name}</strong>
+                  {g.description && <p className="text-sm text-muted-foreground">{g.description}</p>}
+                </div>
+              ))
+              : <p className="text-muted-foreground">No Lighthouse assigned yet.</p>)}
+            <Action variant="dashboard" onClick={() => setDetail('')}>Close</Action>
+          </Card>
+        </div>
+      )}
 
-  </>;
+      <section className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,1fr)]">
+        <Card variant="dashboard" icon={Megaphone} title="Latest announcements" className="h-full min-h-[20rem]">
+          {d.announcements?.length ? (
+            <div className="space-y-4">
+              {d.announcements.map((n) => {
+                const category = announcementCategory(n);
+                const relDate = relativeAnnouncementDate(n.published_at) || date(n.published_at, d.timezone);
+                return (
+                  <article key={n.id} className="rounded-r-xl border-l-4 border-heroes-green bg-heroes-light/40 p-4">
+                    <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                      <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${category.tone}`}>
+                        {category.label}
+                      </span>
+                      <span className="text-xs text-muted-foreground">{relDate}</span>
+                    </div>
+                    <h4 className="text-base font-semibold text-card-foreground">{n.title}</h4>
+                    <p className="mt-1.5 text-sm leading-6 text-card-foreground">{n.body}</p>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <MemberEmptyState
+              icon={Megaphone}
+              title="No announcements yet"
+              description="Published church announcements for you will appear here."
+            />
+          )}
+        </Card>
+
+        <div className="space-y-5">
+          <MemberPanel
+            title="My Digital ID"
+            subtitle="Official church attendance credential"
+            icon={QrCode}
+          >
+            {d.digital_id ? (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  Present your reusable Digital Church ID QR code to the attendance team on Sundays.
+                </p>
+                <Link
+                  to="/church-id"
+                  className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-heroes-green px-4 py-2 text-xs font-semibold text-church-primary-foreground shadow-sm transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-heroes-green"
+                >
+                  <QrCode size={14} aria-hidden="true" />
+                  Show My Church ID
+                </Link>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">Your digital ID is not available yet.</p>
+            )}
+          </MemberPanel>
+
+          {d.enrolled && (
+            <MemberPanel title="Membership milestones" subtitle={d.stage ? `Current step · ${d.stage}` : undefined} icon={UsersRound}>
+              {d.milestones?.length ? (
+                <ul className="list-disc space-y-1 pl-5 text-sm">
+                  {d.milestones.map((label, index) => <li key={index}>{label}</li>)}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">No milestones verified yet.</p>
+              )}
+            </MemberPanel>
+          )}
+
+          {d.gathering && (
+            <MemberPanel title="Upcoming Lighthouse gathering" icon={CalendarClock}>
+              <strong className="block text-sm text-card-foreground">{d.gathering.title}</strong>
+              <p className="mt-1 text-xs text-muted-foreground">{date(d.gathering.confirmed_gathering_at, d.timezone, true)}</p>
+            </MemberPanel>
+          )}
+
+          {d.ministries?.length > 0 && (
+            <MemberPanel title="My ministries" subtitle="Active serving participation" icon={HandHeart}>
+              <ul className="divide-y divide-border">
+                {d.ministries.map((m) => (
+                  <li key={m.id} className="py-2 text-sm font-medium text-card-foreground first:pt-0 last:pb-0">{m.name}</li>
+                ))}
+              </ul>
+            </MemberPanel>
+          )}
+
+          {d.missing?.length > 0 && (
+            <MemberPanel title="Profile completion reminder" icon={ClipboardList} action={{ label: 'Update profile', to: '/profile' }}>
+              <p className="text-sm text-muted-foreground">Details to complete · {d.missing.join(', ')}</p>
+            </MemberPanel>
+          )}
+
+          <AccountLinks d={d} refresh={refresh} />
+        </div>
+      </section>
+    </div>
+  );
 }

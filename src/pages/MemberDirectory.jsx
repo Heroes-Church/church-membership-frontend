@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
+import { UsersRound, UserRoundPlus } from 'lucide-react';
 import MemberDirectoryPanel from '../components/admin/MemberDirectoryPanel';
 import Skeleton from '../components/common/Skeleton';
+import {
+  PageCard,
+  PageError,
+  PageHeader,
+  PageShell,
+  PageSkeleton,
+} from '../components/common/PageLayout';
 import { ApiError, apiRequest, getToken } from '../services/api';
 
 const MemberDirectorySkeleton = () => (
@@ -103,34 +111,29 @@ const MemberDirectory = () => {
   const totalMembers = pagination?.total ?? members.length;
 
   return (
-    <section className="rounded-lg border border-gray-200 bg-white p-6">
-        <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800">
-              Member Directory
-            </h1>
-            <p className="mt-1 text-sm text-gray-600">
-              {isLoading ? (
-                <Skeleton className="h-4 w-40" />
-              ) : (
-                `Verified church members: ${totalMembers}`
-              )}
-            </p>
-          </div>
-
+    <PageShell>
+      <PageHeader
+        title="Member directory"
+        description={isLoading ? <Skeleton className="mt-2 h-4 w-40" /> : `Verified church members: ${totalMembers}`}
+        icon={UsersRound}
+        eyebrow="Community"
+        actions={
           <Link
             to="/admin/members"
-            className="rounded-md border border-emerald-700 px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-50"
+            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-heroes-green px-4 text-sm font-semibold text-heroes-green transition-colors hover:bg-heroes-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-heroes-green"
           >
-            Review Guests
+            <UserRoundPlus size={16} aria-hidden="true" className="mr-2" />
+            Review guests
           </Link>
-        </div>
+        }
+      />
 
+      <PageCard>
         {isLoading && <MemberDirectorySkeleton />}
 
         {!isLoading && errorMessage && (
-          <div className="rounded-md bg-red-50 p-4 text-sm text-red-800">
-            <p role="alert">{errorMessage}</p>
+          <PageError>
+            <p>{errorMessage}</p>
 
             {errorMessage.toLowerCase().includes('sign in') && (
               <Link
@@ -140,11 +143,11 @@ const MemberDirectory = () => {
                 Go to sign in
               </Link>
             )}
-          </div>
+          </PageError>
         )}
 
         {!isLoading && !errorMessage && members.length === 0 && (
-          <p className="py-8 text-center text-gray-600">
+          <p className="rounded-xl border border-dashed border-gray-300 bg-gray-50 px-4 py-10 text-center text-sm text-gray-600">
             No Members are listed yet. Newly registered accounts remain Guests
             until an Admin confirms their membership.
           </p>
@@ -153,19 +156,19 @@ const MemberDirectory = () => {
         {!isLoading && !errorMessage && members.length > 0 && (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm">
+              <table className="w-full min-w-[640px] border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-gray-200 text-gray-600">
-                    <th className="p-3">Name</th>
-                    <th className="p-3">Email</th>
-                    <th className="p-3">Phone</th>
-                    <th className="p-3">City / Municipality</th>
+                  <tr className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-600">
+                    <th scope="col" className="p-3">Name</th>
+                    <th scope="col" className="p-3">Email</th>
+                    <th scope="col" className="p-3">Phone</th>
+                    <th scope="col" className="p-3">City / Municipality</th>
                   </tr>
                 </thead>
 
                 <tbody>
                   {members.map((member) => (
-                    <tr key={member.id} className="border-b border-gray-100">
+                    <tr key={member.id} className="border-b border-gray-100 transition-colors hover:bg-gray-50/70">
                       <td className="p-3 font-medium text-gray-800">
                         {member.name}
                       </td>
@@ -182,17 +185,17 @@ const MemberDirectory = () => {
               </table>
             </div>
 
-            <div className="mt-5 flex items-center justify-between">
+            <nav className="mt-5 flex items-center justify-between gap-3 border-t border-gray-100 pt-4" aria-label="Member directory pagination">
               <button
                 type="button"
                 onClick={() => setPage((current) => Math.max(1, current - 1))}
                 disabled={currentPage <= 1 || isLoading}
-                className="rounded-md border border-gray-300 px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-10 rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Previous
               </button>
 
-              <span className="text-sm text-gray-600">
+              <span className="text-sm tabular-nums text-gray-600">
                 Page {currentPage} of {lastPage}
               </span>
 
@@ -202,14 +205,15 @@ const MemberDirectory = () => {
                   setPage((current) => Math.min(lastPage, current + 1))
                 }
                 disabled={currentPage >= lastPage || isLoading}
-                className="rounded-md border border-gray-300 px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-10 rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Next
               </button>
-            </div>
+            </nav>
           </>
         )}
-    </section>
+      </PageCard>
+    </PageShell>
   );
 };
 
@@ -217,12 +221,33 @@ export default function MemberDirectoryPage() {
   const { currentUser, isLoadingCurrentUser } = useOutletContext();
   const permissions = currentUser?.effectivePermissions ?? [];
 
-  if (isLoadingCurrentUser) {
-    return <p role="status" className="text-sm text-gray-500">Checking member access…</p>;
-  }
+  if (isLoadingCurrentUser) return <PageSkeleton label="Checking member access" variant="table" />;
 
   if (permissions.includes('members.view') || permissions.includes('members.create')) {
-    return <MemberDirectoryPanel permissions={permissions} currentUserId={currentUser.id} />;
+    return (
+      <PageShell>
+        <PageHeader
+          title="Member directory"
+          description="Find, review, and manage member records."
+          icon={UsersRound}
+          eyebrow="Community"
+          actions={
+            <Link
+              to="/admin/members"
+              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-heroes-green px-4 text-sm font-semibold text-heroes-green transition-colors hover:bg-heroes-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-heroes-green"
+            >
+              <UserRoundPlus size={16} aria-hidden="true" className="mr-2" />
+              Review guests
+            </Link>
+          }
+        />
+        <MemberDirectoryPanel
+          permissions={permissions}
+          currentUserId={currentUser.id}
+          showHeading={false}
+        />
+      </PageShell>
+    );
   }
 
   return <MemberDirectory />;

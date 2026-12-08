@@ -3,6 +3,11 @@ import { ChevronRight, Info, KeyRound, Search, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../services/api';
 import { followUpPermissions } from '../../services/followUpApi';
+import AlertDialog from '../common/AlertDialog';
+import SideDrawer from '../common/SideDrawer';
+import StatusAlert from '../common/StatusAlert';
+import { showToast } from '../common/toast';
+import Skeleton from '../common/Skeleton';
 import { AttendanceCoverage, MemberFollowUpSection } from './MemberFollowUpSection';
 import {
   directoryFilterState, displayDate, eligibilityText, followUpState,
@@ -33,9 +38,9 @@ const createFields = [
   ['family_group_id', 'Family group ID', 'number'],
 ];
 const genderOptions = ['Male', 'Female', 'Prefer not to say'];
-const inputClass = 'mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-800 focus:border-emerald-700';
+const inputClass = 'mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 focus:border-heroes-green focus:outline-none focus:ring-2 focus:ring-heroes-green/20';
 const buttonClass = 'rounded-md border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 disabled:opacity-50';
-const primaryClass = 'rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50';
+const primaryClass = 'rounded-lg bg-heroes-green px-4 py-2 text-sm font-semibold text-church-primary-foreground transition hover:opacity-90 disabled:opacity-50';
 
 function memberName(member) {
   return [member.first_name, member.middle_name, member.last_name].filter(Boolean).join(' ') ||
@@ -136,10 +141,37 @@ function MemberAction({ action, member, onClose, onSuccess }) {
   const pending = useRef(false);
   const [errors, setErrors] = useState({});
   const [notice, setNotice] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmBody, setConfirmBody] = useState(null);
+
+  async function save(body) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    try {
+      let response;
+      if (creating) response = await createMemberRecord(body);
+      else if (editing) response = await updateMemberRecord(member.id, body);
+      else if (archiving) response = await archiveMemberRecord(member.id, reason.trim());
+      else response = await restoreMemberRecord(member.id);
+      onSuccess(action, response.data);
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 422 && error.data?.errors) {
+        setErrors(error.data.errors);
+        setNotice('Check the highlighted fields and try again.');
+      } else {
+        setNotice(errorMessage(error));
+      }
+      return false;
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
 
   async function submit(event) {
     event.preventDefault();
-    if (pending.current) return;
     const validation = {};
     const body = {};
     if (creating || editing) {
@@ -164,26 +196,22 @@ function MemberAction({ action, member, onClose, onSuccess }) {
     setNotice('');
     if (Object.keys(validation).length) return;
 
-    pending.current = true;
-    setBusy(true);
-    try {
-      let response;
-      if (creating) response = await createMemberRecord(body);
-      else if (editing) response = await updateMemberRecord(member.id, body);
-      else if (archiving) response = await archiveMemberRecord(member.id, reason.trim());
-      else response = await restoreMemberRecord(member.id);
-      onSuccess(action, response.data);
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 422 && error.data?.errors) {
-        setErrors(error.data.errors);
-        setNotice('Check the highlighted fields and try again.');
-      } else {
-        setNotice(errorMessage(error));
-      }
-    } finally {
-      pending.current = false;
-      setBusy(false);
+    if (archiving || action === 'restore') {
+      setConfirmBody(body);
+      setConfirmOpen(true);
+      return;
     }
+    await save(body);
+  }
+
+  async function confirmAction() {
+    const completed = await save(confirmBody || {});
+    if (!completed) {
+      setConfirmOpen(false);
+      setConfirmBody(null);
+      return true;
+    }
+    return completed;
   }
 
   return (
@@ -218,6 +246,20 @@ function MemberAction({ action, member, onClose, onSuccess }) {
           </button>
         </footer>
       </form>
+      {(archiving || action === 'restore') && <AlertDialog
+        open={confirmOpen}
+        onClose={() => {
+          setConfirmOpen(false);
+          setConfirmBody(null);
+        }}
+        onConfirm={confirmAction}
+        title={archiving ? 'Deactivate this member?' : 'Reactivate this member?'}
+        description={archiving
+          ? `This will deactivate ${memberName(member)}, sign out any linked account, and block future sign-ins.`
+          : `This will reactivate ${memberName(member)} and restore access to any linked account.`}
+        confirmLabel={archiving ? 'Deactivate member' : 'Reactivate member'}
+        variant={archiving ? 'destructive' : 'info'}
+      />}
     </Modal>
   );
 }
@@ -241,8 +283,9 @@ function MemberProfile({ member, permissions, currentUserId, onClose, onAction, 
   }, [familyId]);
 
   return (
-    <Modal title={memberName(member)} onClose={onClose}>
-      {success && <p className="mb-4 rounded-md bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{success}</p>}
+    <SideDrawer open title={memberName(member)} description="Member profile and activity details."
+      onClose={onClose} size="wide">
+      {success && <div className="mb-4"><StatusAlert variant="success" title={success} /></div>}
       {member.archived_at && permissions.some((permission) => ['members.archive', 'members.restore'].includes(permission)) && (
         <p className="mb-4 rounded-md bg-gray-100 p-3 text-sm">Deactivated. {member.archive_reason}</p>
       )}
@@ -283,7 +326,7 @@ function MemberProfile({ member, permissions, currentUserId, onClose, onAction, 
           <button type="button" className={primaryClass} onClick={() => onAction('restore')}>Reactivate Member</button>
         )}
       </footer>
-    </Modal>
+    </SideDrawer>
   );
 }
 
@@ -307,7 +350,12 @@ function DirectoryBadge({ code, label, tone, fallback = 'Unavailable' }) {
   </span>;
 }
 
-export default function MemberDirectoryPanel({ permissions, currentUserId }) {
+export default function MemberDirectoryPanel({
+  permissions,
+  currentUserId,
+  showHeading = true,
+  openCreateRequest = false,
+}) {
   const canView = permissions.includes('members.view');
   const canCreate = permissions.includes('members.create');
   const canViewArchived = permissions.includes('members.archive') || permissions.includes('members.restore');
@@ -324,7 +372,7 @@ export default function MemberDirectoryPanel({ permissions, currentUserId }) {
   const [revision, setRevision] = useState(0);
   const [profileRequest, setProfileRequest] = useState(null);
   const [profileResult, setProfileResult] = useState(null);
-  const [action, setAction] = useState(null);
+  const [action, setAction] = useState(() => openCreateRequest && canCreate ? 'create' : null);
   const [success, setSuccess] = useState('');
   const query = search.trim();
   const waitingForSearch = query !== debouncedQuery;
@@ -393,8 +441,10 @@ export default function MemberDirectoryPanel({ permissions, currentUserId }) {
 
   function onSuccess(operation, record) {
     setAction(null);
-    setSuccess({ create: 'Member record created.', edit: 'Member profile saved.',
-      archive: 'Member deactivated.', restore: 'Member reactivated.' }[operation]);
+    const message = { create: 'Member record created.', edit: 'Member profile saved.',
+      archive: 'Member deactivated.', restore: 'Member reactivated.' }[operation];
+    setSuccess(message);
+    showToast({ title: message, variant: 'success' });
     if (operation === 'create') {
       setArchived(false);
       setDueOnly(false);
@@ -412,9 +462,14 @@ export default function MemberDirectoryPanel({ permissions, currentUserId }) {
   }
 
   return (
-    <section className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm" aria-labelledby="member-directory-title">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <h2 id="member-directory-title" className="text-lg font-semibold text-gray-800">Member Directory</h2>
+    <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby={showHeading ? 'member-directory-title' : undefined} aria-label={showHeading ? undefined : 'Member directory records'}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {showHeading && <div className="flex items-center gap-3">
+          <h2 id="member-directory-title" className="text-lg font-semibold tracking-tight text-gray-900">Member Directory</h2>
+          {current?.response && <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
+            {current.response.meta?.total ?? members.length} members
+          </span>}
+        </div>}
         <div className="flex flex-wrap gap-2">
           {canCertifyCoverage && <button type="button" className={buttonClass}
             onClick={() => setShowCoverage(true)}>Attendance Coverage</button>}
@@ -466,23 +521,27 @@ export default function MemberDirectoryPanel({ permissions, currentUserId }) {
             </div>
           </div>
           <ErrorNotice message={current?.error} />
-          {!current && <p className="py-10 text-center text-sm text-gray-500" role="status">Loading members…</p>}
+          {!current && <div className="mt-4 space-y-4 rounded-lg border border-gray-100 p-4" role="status" aria-busy="true">
+            <span className="sr-only">Loading members</span>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[0, 1, 2, 3].map(item => <Skeleton key={item} className="h-4 w-full max-w-28" />)}</div>
+            {[0, 1, 2, 3, 4].map(row => <div key={row} className="grid grid-cols-2 gap-3 border-t border-gray-100 pt-4 sm:grid-cols-4">{[0, 1, 2, 3].map(cell => <Skeleton key={cell} className="h-4 w-full max-w-32" />)}</div>)}
+          </div>}
           {current?.response && members.length === 0 && (
             <p className="py-10 text-center text-sm text-gray-500">
               {query ? 'No members match your search and filters.' : dueOnly ? 'No members are eligible to start a follow-up.' : archived ? 'No deactivated records found.' : 'No active records found.'}
             </p>
           )}
           {current?.response && (
-            <div className="mt-4 max-w-full overflow-x-auto rounded-sm focus-visible:outline-2 focus-visible:outline-emerald-700"
+            <div className="mt-4 max-w-full overflow-x-auto rounded-xl border border-gray-200 focus-visible:outline-2 focus-visible:outline-emerald-700"
               role="region" aria-label="Member directory table" tabIndex={0}>
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-gray-200 text-xs uppercase text-gray-500">
-                    <th scope="col" className="px-3 py-2">Member</th>
-                    <th scope="col" className="px-3 py-2">Membership</th>
-                    <th scope="col" className="px-3 py-2">Last attendance</th>
-                    <th scope="col" className="px-3 py-2">Follow-up</th>
-                    <th scope="col" className="px-3 py-2"><span className="sr-only">Open</span></th>
+                  <tr className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase text-gray-500">
+                    <th scope="col" className="px-3 py-2.5">Member</th>
+                    <th scope="col" className="px-3 py-2.5">Membership</th>
+                    <th scope="col" className="px-3 py-2.5">Last attendance</th>
+                    <th scope="col" className="px-3 py-2.5">Follow-up</th>
+                    <th scope="col" className="px-3 py-2.5"><span className="sr-only">Open</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -595,10 +654,10 @@ export default function MemberDirectoryPanel({ permissions, currentUserId }) {
             </p>
           )}
           {current?.response && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
-              <button type="button" disabled={page <= 1} className={buttonClass} onClick={() => setPage(page - 1)}>Previous</button>
-              <span>Page {page} of {lastPage}</span>
-              <button type="button" disabled={page >= lastPage} className={buttonClass} onClick={() => setPage(page + 1)}>Next</button>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-sm">
+              <button type="button" disabled={page <= 1} className={`${buttonClass} rounded-lg`} onClick={() => setPage(page - 1)}>Previous</button>
+              <span className="text-xs text-gray-500">Page {page} of {lastPage}</span>
+              <button type="button" disabled={page >= lastPage} className={`${buttonClass} rounded-lg`} onClick={() => setPage(page + 1)}>Next</button>
             </div>
           )}
         </>
@@ -610,9 +669,17 @@ export default function MemberDirectoryPanel({ permissions, currentUserId }) {
             onFollowUpChange={() => { setProfileRevision((value) => value + 1); setRevision((value) => value + 1); }}
             onClose={closeProfile} success={success} onAction={(nextAction) => { setSuccess(''); setAction(nextAction); }} />
         ) : (
-          <Modal title="Member profile" onClose={closeProfile}>
-            {profile?.error ? <ErrorNotice message={profile.error} /> : <p role="status">Loading profile…</p>}
-          </Modal>
+          <SideDrawer open title="Member profile" description="Member profile and activity details."
+            onClose={closeProfile} size="wide">
+            {profile?.error ? <ErrorNotice message={profile.error} /> : (
+              <div role="status" aria-busy="true" className="space-y-3">
+                <span className="sr-only">Loading member profile</span>
+                <Skeleton className="h-6 w-48" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-24 w-full" />
+              </div>
+            )}
+          </SideDrawer>
         )
       )}
       {showCoverage && canCertifyCoverage && <Modal title="Attendance Coverage" onClose={() => setShowCoverage(false)}>

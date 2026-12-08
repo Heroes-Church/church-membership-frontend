@@ -1,6 +1,13 @@
 import { useState } from 'react';
-import Skeleton from '../components/common/Skeleton';
+import { Settings } from 'lucide-react';
 import Spinner from '../components/common/Spinner';
+import {
+  PageCard,
+  PageError,
+  PageHeader,
+  PageShell,
+  PageSkeleton,
+} from '../components/common/PageLayout';
 import {
   BrandingTab,
   GeneralInfoTab,
@@ -15,28 +22,6 @@ const tabs = [
   { id: 'security', label: 'Security' },
   { id: 'accounts', label: 'Accounts' },
 ];
-
-const ChurchSettingsSkeleton = () => (
-  <section aria-busy="true" className="mx-auto max-w-5xl">
-    <Skeleton className="mb-3 h-7 w-52 max-w-full" />
-    <Skeleton className="mb-8 h-4 w-full max-w-lg" />
-    <Skeleton className="mb-8 h-10 w-full" />
-    <div className="grid gap-5">
-      {[0, 1, 2].map((item) => (
-        <div
-          key={item}
-          className="grid gap-4 border-b border-gray-200 py-5 md:grid-cols-[minmax(12rem,0.75fr)_minmax(18rem,1.25fr)]"
-        >
-          <div className="grid content-start gap-2">
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-3 w-48 max-w-full" />
-          </div>
-          <Skeleton className={item === 1 ? 'h-28 w-full' : 'h-11 w-full'} />
-        </div>
-      ))}
-    </div>
-  </section>
-);
 
 const ChurchSettings = () => {
   const [activeTab, setActiveTab] = useState('general');
@@ -62,14 +47,16 @@ const ChurchSettings = () => {
   } = settings;
 
   if (isLoading) {
-    return <ChurchSettingsSkeleton />;
+    return <PageSkeleton label="Loading church settings" variant="form" />;
   }
 
   if (!canEdit) {
     return (
-      <p className="text-red-700" role="alert">
-        {errorMessage || 'Only admins can access these settings.'}
-      </p>
+      <PageShell>
+        <PageError>
+          {errorMessage || 'Only admins can access these settings.'}
+        </PageError>
+      </PageShell>
     );
   }
 
@@ -113,25 +100,20 @@ const ChurchSettings = () => {
   };
 
   return (
-    <section className="min-h-full rounded-lg bg-white p-6 text-gray-800">
-      <form onSubmit={handleSave} className="w-full">
-        <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="max-w-sm">
-            <h1 className="text-lg font-bold text-gray-900 sm:text-xl">
-              Church Settings
-            </h1>
-            <p className="mt-1 text-[10px] text-gray-500 sm:text-xs">
-              Edit the church name, contact details, logo, and colors here.
-            </p>
-          </div>
-
-          {isDirty && (
-            <div className="flex shrink-0 items-center gap-2 sm:pt-1">
+    <PageShell>
+      <form onSubmit={handleSave} className="space-y-6">
+        <PageHeader
+          title="Church settings"
+          description="Manage your church profile, branding, and account preferences."
+          eyebrow="Workspace settings"
+          icon={Settings}
+          actions={isDirty && (
+            <>
               <button
                 type="button"
                 onClick={handleDiscard}
                 disabled={isSaving}
-                className="rounded-full bg-gray-100 px-3 py-1.5 text-[10px] font-semibold text-gray-600 transition-colors hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-50 sm:text-xs"
+                className="min-h-10 rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Discard Changes
               </button>
@@ -139,61 +121,63 @@ const ChurchSettings = () => {
                 type="submit"
                 disabled={isSaving || !areColorsValid}
                 aria-busy={isSaving}
-                className="inline-flex items-center gap-2 rounded-full bg-heroes-green px-3 py-1.5 text-[10px] font-semibold text-white transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 sm:text-xs"
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-heroes-green px-4 text-sm font-semibold text-church-primary-foreground transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSaving && <Spinner className="h-4 w-4" />}
                 Save Changes
               </button>
-            </div>
+            </>
           )}
-        </header>
+        />
 
-        <div
-          role="tablist"
-          aria-label="Church settings"
-          className="mb-4 flex gap-1 overflow-x-auto border-b border-gray-300"
-        >
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              id={`church-settings-tab-${tab.id}`}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab.id}
-              aria-controls="church-settings-panel"
-              onClick={() => setActiveTab(tab.id)}
-              className={`shrink-0 border-b-2 px-3 py-2 text-[10px] transition-colors sm:text-xs ${
-                activeTab === tab.id
-                  ? 'border-heroes-green font-semibold text-heroes-green'
-                  : 'border-transparent text-gray-500 hover:text-gray-800'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        <div
-          id="church-settings-panel"
-          role="tabpanel"
-          aria-labelledby={`church-settings-tab-${activeTab}`}
-          className="min-h-72"
-        >
-          {renderActiveTab()}
-        </div>
-
-        {(errorMessage || successMessage) && (
-          <p
-            className={`mt-5 text-sm ${
-              errorMessage ? 'text-red-700' : 'text-emerald-800'
-            }`}
-            role={errorMessage ? 'alert' : 'status'}
+        <PageCard className="space-y-5 text-gray-800">
+          <div
+            role="tablist"
+            aria-label="Church settings"
+            className="flex gap-1 overflow-x-auto border-b border-gray-200"
           >
-            {errorMessage || successMessage}
-          </p>
-        )}
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                id={`church-settings-tab-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                aria-controls="church-settings-panel"
+                onClick={() => setActiveTab(tab.id)}
+                className={`min-h-10 shrink-0 rounded-t-lg border-b-2 px-3 py-2 text-sm transition-colors ${
+                  activeTab === tab.id
+                  ? 'border-heroes-green font-semibold text-heroes-green'
+                    : 'border-transparent text-gray-500 hover:bg-gray-50 hover:text-gray-800'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div
+            id="church-settings-panel"
+            role="tabpanel"
+            aria-labelledby={`church-settings-tab-${activeTab}`}
+            className="min-h-72"
+          >
+            {renderActiveTab()}
+          </div>
+
+          {(errorMessage || successMessage) && (
+            <p
+              className={`text-sm ${
+                errorMessage ? 'text-red-700' : 'text-emerald-800'
+              }`}
+              role={errorMessage ? 'alert' : 'status'}
+            >
+              {errorMessage || successMessage}
+            </p>
+          )}
+        </PageCard>
       </form>
-    </section>
+    </PageShell>
   );
 };
 

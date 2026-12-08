@@ -93,6 +93,29 @@ export async function apiRequest(
   return data;
 }
 
+export async function apiDownload(path, { token = getToken(), headers = {} } = {}) {
+  const requestHeaders = { Accept: 'text/csv, application/octet-stream', ...headers };
+  if (token) requestHeaders.Authorization = `Bearer ${token}`;
+
+  const response = await fetch(`${API_BASE_URL}${path}`, { headers: requestHeaders });
+  if (!response.ok) {
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      // Error responses can be non-JSON; use the standard status message below.
+    }
+    const validationMessage = Object.values(data?.errors || {}).flat()[0];
+    throw new ApiError(
+      validationMessage || data?.message || `The request failed (${response.status}).`,
+      response.status,
+      data
+    );
+  }
+
+  return response.blob();
+}
+
 export function getJson(path, { token = getToken(), ...options } = {}) {
   const requestKey = `${token || ''}:${path}`;
   const pendingRequest = pendingRequests.get(requestKey);

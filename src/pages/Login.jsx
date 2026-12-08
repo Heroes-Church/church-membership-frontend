@@ -2,7 +2,7 @@ import { setToken } from '../services/api';
 import { useState } from 'react';
 import Input from '../components/common/Input';
 import Button from '../components/common/Button';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import AuthLayout from '../components/layout/AuthLayout';
 
 const Login = () => {
@@ -172,7 +172,6 @@ const Login = () => {
           Create New Member Account
         </Button>
       </div>
-      <p className="mt-4 text-center text-sm"><Link className="text-emerald-800 underline" to="/activate-visitor">Activate Visitor Account</Link></p>
 
       <p className="mt-5 text-center text-xs text-gray-400">
         © {new Date().getFullYear()}
