@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { CircleUserRound, LayoutDashboard } from 'lucide-react';
+import { CircleUserRound, IdCard, LayoutDashboard, LogOut } from 'lucide-react';
 import ChurchBrand from '../common/ChurchBrand';
 import AdminSidebar from '../admin/AdminSidebar';
 import AdminSidebarSkeleton from '../admin/AdminSidebarSkeleton';
@@ -9,17 +10,26 @@ import { permitsRoute, workspaceRoutes } from '../../services/authorization';
 const DashboardLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const [signingOut, setSigningOut] = useState(false);
   const { status, user: currentUser, workspaceUser, retry, signOut } = useAuthorization(location.pathname);
   const isLoadingCurrentUser = status === 'loading';
   const hasWorkspace = workspaceRoutes.some(path => permitsRoute(workspaceUser, path));
   const canOpenRoute = permitsRoute(currentUser, location.pathname);
   const kiosk = location.pathname.toLowerCase().replace(/\/+$/, '') === '/admin/attendance/kiosk';
+
   async function handleSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
     try {
       await signOut();
       navigate('/', { replace: true });
-    } catch {
-      navigate('/', { replace: true, state: { logoutUnconfirmed: true } });
+    } catch (error) {
+      navigate('/', {
+        replace: true,
+        state: error?.status === 401 ? undefined : { logoutUnconfirmed: true },
+      });
+    } finally {
+      setSigningOut(false);
     }
   }
 
@@ -86,6 +96,20 @@ const DashboardLayout = () => {
                 <span className="sr-only sm:not-sr-only">My Profile</span>
               </Link>
             )}
+            {currentUser?.modules?.church_id && (
+              <Link
+                to="/church-id"
+                aria-current={location.pathname === '/church-id' ? 'page' : undefined}
+                className={`mb-2 flex items-center justify-center gap-2 rounded-md p-3 font-medium transition-colors sm:justify-start ${
+                  location.pathname === '/church-id'
+                    ? 'bg-heroes-light text-heroes-green'
+                    : 'text-gray-600 hover:bg-gray-100'
+                }`}
+              >
+                <IdCard size={18} className="shrink-0" aria-hidden="true" />
+                <span className="sr-only sm:not-sr-only">My Church ID</span>
+              </Link>
+            )}
 
           </nav>
         </aside>
@@ -97,8 +121,17 @@ const DashboardLayout = () => {
           <h1 className="text-xl font-semibold capitalize text-gray-800">
             {pageTitle}
           </h1>}
-          {currentUser && <button type="button" className="ml-auto text-sm font-medium text-heroes-green"
-            onClick={handleSignOut}>Sign out</button>}
+          {currentUser && (
+            <button
+              type="button"
+              onClick={handleSignOut}
+              disabled={signingOut}
+              className="ml-auto inline-flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-heroes-dark hover:bg-heroes-light disabled:opacity-60"
+            >
+              <LogOut size={16} aria-hidden="true" />
+              {signingOut ? 'Signing out…' : 'Sign out'}
+            </button>
+          )}
         </header>
 
         <main className="thin-scrollbar flex-1 overflow-x-hidden overflow-y-auto px-3 py-5 sm:p-8">
