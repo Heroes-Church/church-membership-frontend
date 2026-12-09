@@ -207,3 +207,152 @@
   outline: none;
   box-shadow: 0 0 0 2px var(--church-secondary, #e6f0ec);
 }
+
+/* Peeking & waving 2.5D Member Dashboard greeter */
+@keyframes greeterPeekInOut {
+  0% {
+    transform: translateX(115%) rotate(6deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  18% {
+    transform: translateX(6%) rotate(-22deg);
+    opacity: 1;
+  }
+  80% {
+    transform: translateX(6%) rotate(-22deg);
+    opacity: 1;
+  }
+  86% {
+    transform: translateX(2%) rotate(-25deg) scale(1.03);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(120%) rotate(8deg);
+    opacity: 0;
+  }
+}
+
+@keyframes greeterSideWave {
+  /* Slow, gentle initial wave */
+  0% {
+    transform: rotate(0deg);
+  }
+  12% {
+    transform: rotate(-14deg);
+  }
+  24% {
+    transform: rotate(9deg);
+  }
+  34% {
+    transform: rotate(-2deg);
+  }
+  /* Quick, excited paced wave */
+  42% {
+    transform: rotate(-22deg);
+  }
+  50% {
+    transform: rotate(16deg);
+  }
+  58% {
+    transform: rotate(-22deg);
+  }
+  66% {
+    transform: rotate(16deg);
+  }
+  74% {
+    transform: rotate(-20deg);
+  }
+  82% {
+    transform: rotate(14deg);
+  }
+  90% {
+    transform: rotate(-12deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes greeterEyeBlink {
+  0%, 26%, 32%, 70%, 76%, 100% {
+    transform: scaleY(1);
+  }
+  29%, 73% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes greeterBrowLift {
+  0%, 30%, 84%, 100% {
+    transform: translateY(0);
+  }
+  38%, 76% {
+    transform: translateY(-2.6px);
+  }
+}
+
+@keyframes greeterSmileBeam {
+  0%, 28%, 84%, 100% {
+    transform: scale(1);
+  }
+  38%, 76% {
+    transform: scale(1.08, 1.14);
+  }
+}
+
+@keyframes greeterBlushGlow {
+  0%, 28%, 84%, 100% {
+    opacity: 0.78;
+    transform: scale(1);
+  }
+  38%, 76% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+.peeking-greeter {
+  transform: translateX(120%);
+  transform-origin: 100% 75%;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.peeking-greeter.is-playing {
+  animation: greeterPeekInOut 5.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.peeking-greeter-arm {
+  transform-origin: 0 0;
+}
+
+.peeking-greeter.is-playing .peeking-greeter-arm {
+  animation: greeterSideWave 3.5s ease-in-out 0.95s 1 forwards;
+}
+
+.peeking-greeter-eyes,
+.peeking-greeter-brows,
+.peeking-greeter-smile,
+.peeking-greeter-blush {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.peeking-greeter.is-playing .peeking-greeter-eyes {
+  animation: greeterEyeBlink 5.5s ease-in-out forwards;
+}
+
+.peeking-greeter.is-playing .peeking-greeter-brows {
+  animation: greeterBrowLift 5.5s ease-in-out forwards;
+}
+
+.peeking-greeter.is-playing .peeking-greeter-smile {
+  animation: greeterSmileBeam 5.5s ease-in-out forwards;
+}
+
+.peeking-greeter.is-playing .peeking-greeter-blush {
+  animation: greeterBlushGlow 5.5s ease-in-out forwards;
+}

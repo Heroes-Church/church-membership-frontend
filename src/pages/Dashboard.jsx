@@ -4,6 +4,7 @@ import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import Activation from '../components/dashboard/Activation';
 import AdminDashboard from '../components/dashboard/AdminDashboard';
 import MemberDashboard from '../components/dashboard/MemberDashboard';
+import PeekingGreeter from '../components/dashboard/PeekingGreeter';
 import { Action, Status, useDashboardData } from '../components/dashboard/Shared';
 import { getDailyVerse } from '../services/dashboardHelpers';
 import {
@@ -85,6 +86,7 @@ function ChurchInformation() {
 
 function Overview({ currentUser }) {
   const [revision,setRevision] = useState(0);
+  const [isGreeterPeeking, setIsGreeterPeeking] = useState(true);
   const {data,error} = useDashboardData('dashboard',revision);
   const refresh = () => setRevision(n=>n+1);
   if (!data) {
@@ -124,7 +126,12 @@ function Overview({ currentUser }) {
 
   return (
     <PageShell className="admin-dashboard text-foreground [overflow-wrap:anywhere]">
-      <section className="rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-50 to-teal-50 p-6 shadow-sm">
+      <section
+        className={`relative overflow-hidden rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-50 to-teal-50 p-6 shadow-sm transition-[padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isGreeterPeeking ? 'pr-24 sm:pr-32 lg:pr-36' : 'pr-6'
+        }`}
+      >
+        <PeekingGreeter onPeekingChange={setIsGreeterPeeking} />
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 max-w-2xl space-y-3">
             <div className="flex flex-wrap items-center gap-2.5">
