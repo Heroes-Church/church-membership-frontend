@@ -134,7 +134,7 @@ const RegistrationLayout = ({
                 <button
                   type="button"
                   className="ml-2 font-semibold text-heroes-green hover:underline"
-                  onClick={() => navigate('/register')}
+                  onClick={() => navigate('/signup/features/member')}
                 >
                   Create a Member Account
                 </button>

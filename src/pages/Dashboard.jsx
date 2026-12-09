@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { BadgeCheck, BookOpen, CalendarDays, ChevronDown, Church, CircleUserRound, IdCard, LayoutDashboard, QrCode, ShieldCheck } from 'lucide-react';
-import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import Activation from '../components/dashboard/Activation';
 import AdminDashboard from '../components/dashboard/AdminDashboard';
 import MemberDashboard from '../components/dashboard/MemberDashboard';
 import PeekingGreeter from '../components/dashboard/PeekingGreeter';
+import WelcomeVideoOverlay from '../components/dashboard/WelcomeVideoOverlay';
 import { Action, Status, useDashboardData } from '../components/dashboard/Shared';
 import { getDailyVerse } from '../services/dashboardHelpers';
 import {
@@ -179,6 +180,9 @@ function Overview({ currentUser }) {
 export default function Dashboard() {
   const {currentUser,isLoadingCurrentUser} = useOutletContext();
   const [params] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const showWelcomeVideo = location.state?.showWelcomeVideo === true;
   if (isLoadingCurrentUser) return <PageSkeleton label="Loading your dashboard" variant="dashboard" />;
   if (!currentUser && params.get('activation') === '1') {
     return (
@@ -200,5 +204,12 @@ export default function Dashboard() {
       </PageShell>
     );
   }
-  return <Overview key={currentUser.id} currentUser={currentUser}/>;
+  return <>
+    <Overview key={currentUser.id} currentUser={currentUser}/>
+    {showWelcomeVideo && (
+      <WelcomeVideoOverlay
+        onClose={() => navigate(location.pathname, { replace: true, state: null })}
+      />
+    )}
+  </>;
 }

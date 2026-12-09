@@ -16,6 +16,8 @@ import AccessManagement from './pages/AccessManagement';
 import DashboardLayout from './components/layout/DashboardLayout';
 import DigitalChurchId from './pages/DigitalChurchId';
 import MemberProfile from './pages/MemberProfile';
+import SignupFeatures from './pages/SignupFeatures';
+import RegistrationInterests from './pages/RegistrationInterests';
 import { PageSkeleton } from './components/common/PageLayout';
 import ToastViewport from './components/common/ToastViewport';
 
@@ -34,9 +36,11 @@ function App() {
       <ToastViewport />
       <Routes>
         <Route path="/" element={<Login />} />
+        <Route path="/signup/features/:registrationType" element={<SignupFeatures />} />
         <Route path="/register" element={<Register />} />
         <Route path="/register/guest" element={<GuestRegister />} />
         <Route path="/verify-otp" element={<VerifyOtp />} />
+        <Route path="/onboarding/interests" element={<RegistrationInterests />} />
         <Route path="/activate-visitor" element={<VisitorActivation />} />
         <Route path="/c/:token" element={<Suspense fallback={<PageSkeleton label="Loading attendance check-in" variant="form" />}><PublicAttendanceCheckIn /></Suspense>} />
         <Route path="/r/:token" element={<Suspense fallback={<PageSkeleton label="Loading attendance check-in" variant="form" />}><PublicAttendanceCheckIn /></Suspense>} />

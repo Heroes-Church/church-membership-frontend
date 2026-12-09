@@ -161,14 +161,14 @@ const Login = () => {
         <button
           type="button"
           className="text-sm font-medium text-gray-800 underline decoration-gray-400 underline-offset-2 hover:text-heroes-green"
-          onClick={() => navigate('/register/guest')}
+          onClick={() => navigate('/signup/features/guest')}
         >
           I am a guest / first-time attendee
         </button>
       </div>
 
       <div className="mt-10">
-        <Button variant="outline" onClick={() => navigate('/register')}>
+        <Button variant="outline" onClick={() => navigate('/signup/features/member')}>
           Create New Member Account
         </Button>
       </div>

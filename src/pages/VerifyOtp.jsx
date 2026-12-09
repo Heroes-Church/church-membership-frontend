@@ -18,8 +18,10 @@ const VerifyOtp = () => {
   const navigate = useNavigate();
   const inputRefs = useRef([]);
   const email = location.state?.email || '';
+  const registrationType =
+    location.state?.registrationType === 'guest' ? 'guest' : 'member';
   const steps =
-    location.state?.registrationType === 'guest'
+    registrationType === 'guest'
       ? guestRegistrationSteps
       : memberRegistrationSteps;
   const [otp, setOtp] = useState('');
@@ -136,7 +138,7 @@ const VerifyOtp = () => {
       }
 
       setToken(data.token);
-      navigate('/dashboard');
+      navigate(`/onboarding/interests?type=${registrationType}`);
     } catch (error) {
       setErrorMessage(
         error instanceof Error
@@ -202,7 +204,7 @@ const VerifyOtp = () => {
     <RegistrationLayout
       activeStep={steps.length - 1}
       steps={steps}
-      showMemberSignupLink={location.state?.registrationType === 'guest'}
+      showMemberSignupLink={registrationType === 'guest'}
     >
       <div className="mx-auto w-full max-w-xl">
         <header className="mb-10 text-center">

@@ -1,0 +1,819 @@
+@import url("https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap");
+
+@font-face {
+  font-family: "Clash Grotesk";
+  src: url("/originkit/features-03/clash-grotesk.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+.cims-features-page {
+  display: flex;
+  height: 100vh;
+  height: 100svh;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  padding-top: clamp(1.5rem, 4vh, 2rem);
+  color: #0d0d0d;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(213 237 228 / 76%), transparent 48rem),
+    linear-gradient(180deg, #edf7f3 0%, #f7faf8 58%, #edf5f1 100%);
+  font-family: "Instrument Sans", Inter, ui-sans-serif, sans-serif;
+  animation: features-page-fade 500ms ease both;
+}
+
+.features03-topbar {
+  display: flex;
+  min-height: 1.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.1rem clamp(1rem, 2.5vw, 1.25rem);
+}
+
+.features03-back {
+  display: inline-flex;
+  width: 1.25rem;
+  height: 1.25rem;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #586760;
+}
+
+.features03-login {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: #586760;
+  font-size: 0.6rem;
+}
+
+.features03-login strong {
+  color: #087c68;
+  font-weight: 700;
+}
+
+.features03-back:hover,
+.features03-login:hover {
+  color: #087c68;
+}
+
+.features03-back:focus-visible,
+.features03-login:focus-visible,
+.features03-home:focus-visible,
+.features03-continue:focus-visible {
+  outline: 2px solid #087c68;
+  outline-offset: 3px;
+}
+
+.features03-section {
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: clamp(0.75rem, 1.75vh, 1.25rem);
+  margin: 0 auto;
+  padding: 0 clamp(0.5rem, 1vw, 1rem) max(3rem, env(safe-area-inset-bottom));
+}
+
+.features03-header {
+  display: flex;
+  width: min(100%, 36rem);
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 auto;
+  padding: 1rem 1rem 0.5rem;
+  text-align: center;
+}
+
+.features03-header h1 {
+  max-width: 36rem;
+  margin: 0;
+  color: #0d0d0d;
+  font-family: "Clash Grotesk", Inter, sans-serif;
+  font-size: clamp(1.75rem, 2.7vw, 2.5rem);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.features03-header h1 span {
+  display: block;
+}
+
+.features03-header p {
+  max-width: 34rem;
+  margin: 0;
+  color: #616161;
+  font-size: clamp(0.75rem, 1vw, 0.875rem);
+  line-height: 1.25;
+}
+
+.features03-stage {
+  width: min(82vw, 74rem);
+  height: min(52vh, 22rem);
+  min-height: 0;
+  flex: 0 1 auto;
+  margin: 0 auto;
+  transform: translateY(0.75rem);
+  border-radius: 0.75rem;
+  background: rgb(238 247 243 / 88%);
+  padding: clamp(0.75rem, 1.7vh, 1rem) clamp(0.25rem, 0.8vw, 0.5rem);
+}
+
+.features03-grid {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: clamp(0.5rem, 1.5vw, 1rem);
+  margin: 0 auto;
+}
+
+.features03-card {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #e1e4eb;
+  border-radius: 0.8rem;
+  background: white;
+  padding: 0.25rem;
+  box-shadow: 0 2px 10px rgb(28 69 57 / 7%);
+}
+
+.features03-card__visual {
+  position: relative;
+  height: 55%;
+  min-height: 0;
+  flex: none;
+  overflow: hidden;
+  border: 2px solid white;
+  border-radius: 0.6rem 0.6rem 0 0;
+  background:
+    radial-gradient(circle at 75% 12%, rgb(250 214 92 / 50%), transparent 28%),
+    url("/originkit/features-03/lights.png") center 35% / cover no-repeat,
+    linear-gradient(145deg, #edf8f4, #d8eee6 48%, #f8fcfa);
+}
+
+.features03-card__visual::before {
+  position: absolute;
+  right: -17%;
+  bottom: -57%;
+  left: -17%;
+  aspect-ratio: 1.02;
+  background: url("/originkit/features-03/pattern.svg") center / contain no-repeat;
+  content: "";
+  opacity: 0.58;
+}
+
+.features03-card__visual::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 62%, rgb(255 255 255 / 62%));
+  content: "";
+  pointer-events: none;
+}
+
+.features-phone {
+  position: absolute;
+  z-index: 1;
+  top: 0.3rem;
+  left: 50%;
+  width: clamp(5.5rem, 62%, 10rem);
+  aspect-ratio: 263.67 / 532;
+  overflow: clip;
+  transform: translateX(-50%);
+  will-change: opacity;
+}
+
+.features-phone__screen,
+.features-phone__frame,
+.features-phone__glare,
+.features-phone__bezel,
+.features-phone__button,
+.features-phone__island,
+.features-phone__camera {
+  position: absolute;
+  display: block;
+}
+
+.features-phone__screen {
+  z-index: 3;
+  inset: 2.36% 5.65% 2.36% 5.64%;
+  overflow: hidden;
+  border-radius: 12% / 5.8%;
+  background: #fff;
+}
+
+.features-phone__frame {
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.features-phone__glare {
+  z-index: 3;
+  inset: 0.23% 1.33% 0.24% 1.32%;
+  width: 97.35%;
+  height: 99.53%;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.features-phone__bezel {
+  z-index: 2;
+  inset: 0.76% 2.53% 0.76% 2.51%;
+  width: 94.96%;
+  height: 98.48%;
+  pointer-events: none;
+}
+
+.features-phone__button,
+.features-phone__island,
+.features-phone__camera {
+  z-index: 6;
+  height: auto;
+}
+
+.features-phone__button--right {
+  top: 25.55%;
+  right: 0;
+  width: 1.14%;
+  height: 12.05%;
+}
+
+.features-phone__button--left-top {
+  top: 23.01%;
+  left: 0;
+  width: 1.14%;
+  height: 7.64%;
+}
+
+.features-phone__button--left-middle {
+  top: 32.62%;
+  left: 0;
+  width: 1.14%;
+  height: 7.52%;
+}
+
+.features-phone__button--left-bottom {
+  top: 15.8%;
+  left: 0;
+  width: 1.14%;
+  height: 3.95%;
+}
+
+.features-phone__island {
+  top: 3.82%;
+  left: 38.52%;
+  width: 22.09%;
+  height: 3.2%;
+}
+
+.features-phone__camera {
+  width: 2.7%;
+  height: 1.32%;
+}
+
+.features-phone__camera--one { top: 4.72%; left: 55.13%; }
+.features-phone__camera--two { top: 5.01%; left: 55.73%; }
+.features-phone__camera--three { top: 5.06%; left: 55.83%; }
+.features-phone__camera--four { top: 5.06%; left: 55.83%; mix-blend-mode: multiply; }
+.features-phone__camera--five { top: 5.47%; left: 56.66%; width: 1.1%; height: 0.38%; mix-blend-mode: screen; }
+
+.phone-ui {
+  height: 100%;
+  overflow: hidden;
+  background: #fff;
+  color: #1f2937;
+  font-family: Inter, "Instrument Sans", sans-serif;
+  font-size: 0.43rem;
+}
+
+.phone-ui__status,
+.phone-ui__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.3rem 0.48rem;
+}
+
+.phone-ui__status {
+  height: 1.1rem;
+  font-size: 0.36rem;
+  font-weight: 700;
+}
+
+.phone-ui__toolbar {
+  height: 1.55rem;
+  border-bottom: 1px solid #edf0f1;
+  color: #067c6e;
+}
+
+.phone-ui__brand {
+  font-family: "Clash Grotesk", sans-serif;
+  font-size: 0.65rem;
+  font-weight: 600;
+}
+
+.phone-ui__brand span {
+  margin-left: 0.15rem;
+  color: #8a9693;
+  font-family: "Instrument Sans", sans-serif;
+  font-size: 0.38rem;
+  letter-spacing: 0.08em;
+}
+
+.phone-ui__content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.34rem;
+  padding: 0.58rem 0.5rem;
+}
+
+.phone-ui__eyebrow {
+  margin: 0 0 0.08rem;
+  color: #77827f;
+  font-size: 0.36rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+}
+
+.phone-ui__profile {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+}
+
+.phone-ui__avatar {
+  display: grid;
+  width: 1.65rem;
+  height: 1.65rem;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: #d7eee7;
+  color: #087c68;
+  font-size: 0.52rem;
+  font-weight: 700;
+}
+
+.phone-ui__profile div,
+.phone-ui__community-card div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.phone-ui__profile strong,
+.phone-ui__community-card strong {
+  font-size: 0.48rem;
+}
+
+.phone-ui__profile span,
+.phone-ui__community-card span {
+  color: #78827f;
+  font-size: 0.37rem;
+}
+
+.phone-ui__badge,
+.phone-ui__announcement-tag {
+  width: fit-content;
+  border-radius: 999px;
+  background: #e7f5ef;
+  padding: 0.18rem 0.34rem;
+  color: #087c68;
+  font-size: 0.36rem;
+  font-weight: 700;
+}
+
+.phone-ui__stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.3rem;
+  margin-top: 0.1rem;
+}
+
+.phone-ui__stats div,
+.phone-ui__community-card,
+.phone-ui__announcement {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  border: 1px solid #e8eeeb;
+  border-radius: 0.38rem;
+  background: #fbfdfc;
+  padding: 0.36rem;
+}
+
+.phone-ui__stats strong {
+  color: #087c68;
+  font-size: 0.58rem;
+}
+
+.phone-ui__stats span,
+.phone-ui__detail span,
+.phone-ui__activity span,
+.phone-ui__announcement-date {
+  color: #78827f;
+  font-size: 0.36rem;
+}
+
+.phone-ui__section-title {
+  margin-top: 0.25rem;
+  color: #323c39;
+  font-size: 0.44rem;
+  font-weight: 700;
+}
+
+.phone-ui__detail,
+.phone-ui__activity,
+.phone-ui__access-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #eef1f0;
+  padding: 0.28rem 0;
+  font-size: 0.38rem;
+}
+
+.phone-ui__detail strong,
+.phone-ui__access-row span:last-child {
+  color: #4a615b;
+  font-size: 0.37rem;
+  font-weight: 600;
+}
+
+.phone-ui__activity {
+  justify-content: flex-start;
+  gap: 0.25rem;
+  color: #4a615b;
+}
+
+.phone-ui__activity span {
+  margin-left: auto;
+}
+
+.phone-ui__welcome {
+  display: grid;
+  gap: 0.2rem;
+  border-radius: 0.45rem;
+  background: linear-gradient(135deg, #e8f6f1, #f8fbfa);
+  padding: 0.5rem;
+}
+
+.phone-ui__welcome strong {
+  color: #18433a;
+  font-size: 0.56rem;
+}
+
+.phone-ui__welcome span {
+  color: #64736e;
+  font-size: 0.37rem;
+}
+
+.phone-ui__community-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.32rem;
+}
+
+.phone-ui__community-card > svg {
+  margin-left: auto;
+  color: #77827f;
+}
+
+.phone-ui__round-icon {
+  display: grid;
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  place-items: center;
+  border-radius: 0.3rem;
+  background: #e7f5ef;
+  color: #087c68 !important;
+}
+
+.phone-ui__announcement {
+  gap: 0.32rem;
+  border-color: #d9eae4;
+  background: linear-gradient(145deg, #f2faf7, #fff);
+  padding: 0.48rem;
+}
+
+.phone-ui__announcement strong {
+  font-size: 0.5rem;
+}
+
+.phone-ui__announcement > span:not(.phone-ui__announcement-tag) {
+  color: #5f6b67;
+  font-size: 0.37rem;
+}
+
+.phone-ui__announcement-tag {
+  padding: 0;
+  background: transparent;
+  font-size: 0.32rem;
+}
+
+.phone-ui__access-note {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.2rem;
+  color: #587069;
+  font-size: 0.36rem;
+}
+
+.features03-card__body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.2rem, 1vh, 0.45rem);
+  border-radius: 0 0 0.55rem 0.55rem;
+  background:
+    linear-gradient(180deg, rgb(237 248 244 / 0%), white 22%),
+    url("/originkit/features-03/card-texture.png") top left / 140px 140px repeat,
+    white;
+  padding: 0.4rem clamp(0.35rem, 1vw, 0.75rem) 0.5rem;
+  text-align: center;
+}
+
+.features03-card__corner {
+  position: absolute;
+  top: -1rem;
+  width: 1.2rem;
+  height: 2rem;
+  pointer-events: none;
+}
+
+.features03-card__corner--left {
+  left: 0;
+  transform: rotate(180deg) scaleY(-1);
+}
+
+.features03-card__corner--right {
+  right: 0;
+}
+
+.features03-card__step {
+  border: 1px solid #e7e9ef;
+  border-radius: 999px;
+  padding: 0.1rem 0.45rem;
+  color: #3d3d3d;
+  font-size: clamp(0.5rem, 0.9vw, 0.68rem);
+  font-weight: 600;
+}
+
+.features03-card__body h2 {
+  margin: 0;
+  color: #1a1a1a;
+  font-family: "Clash Grotesk", Inter, sans-serif;
+  font-size: clamp(0.65rem, 1.15vw, 0.9rem);
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.features03-card__body p {
+  max-width: 22rem;
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: #616161;
+  font-size: clamp(0.5rem, 0.85vw, 0.68rem);
+  font-weight: 500;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.features03-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex: none;
+  margin: 0.5rem auto 0;
+  width: min(82vw, 74rem);
+  padding: 0;
+  text-align: center;
+}
+
+.features03-home {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid #98cbbd;
+  border-radius: 999px;
+  background: white;
+  padding: 0.45rem 0.85rem;
+  color: #087c68;
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-left: 1rem;
+}
+
+.features03-action-wrap {
+  background: #e6f3ee;
+  padding: 0.5rem;
+}
+
+.features03-continue {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: #087c68;
+  padding: 0.55rem 0.85rem;
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 700;
+  transition: background-color 160ms ease;
+}
+
+.features03-continue:hover {
+  background: #056b5b;
+}
+
+.cims-features-page.cims-motion-ready .cims-feature-reveal {
+  opacity: 0;
+  transition: opacity 850ms cubic-bezier(0.18, 0.72, 0.22, 1), box-shadow 300ms ease;
+}
+
+.cims-features-page.cims-motion-ready .cims-feature-reveal.is-revealed {
+  opacity: 1;
+}
+
+.cims-features-page.cims-motion-ready .cims-feature-reveal:nth-child(1) { transition-delay: 100ms; }
+.cims-features-page.cims-motion-ready .cims-feature-reveal:nth-child(2) { transition-delay: 240ms; }
+.cims-features-page.cims-motion-ready .cims-feature-reveal:nth-child(3) { transition-delay: 380ms; }
+
+.animate-phone-fade-in {
+  animation: phone-fade-in 950ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
+  animation-delay: 450ms;
+}
+
+@keyframes phone-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes features-page-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (max-height: 520px) and (min-width: 640px) {
+  .features03-topbar {
+    min-height: 1.5rem;
+  }
+
+  .features03-grid {
+    height: 100%;
+  }
+
+  .features03-stage {
+    height: min(52vh, 13rem);
+    padding-block: 1.25rem;
+  }
+
+  .features03-section {
+    gap: 0.4rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .features03-header {
+    gap: 0.2rem;
+    padding-block: 0.3rem;
+  }
+
+  .features03-header h1 {
+    font-size: clamp(1.5rem, 3vw, 1.75rem);
+  }
+
+  .features03-header p {
+    font-size: 0.65rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .cims-features-page {
+    height: auto;
+    min-height: 100svh;
+    overflow-y: auto;
+    padding-top: 0.75rem;
+  }
+
+  .features03-topbar {
+    min-height: 3rem;
+  }
+
+  .features03-section {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 0.5rem 1rem 1.25rem;
+  }
+
+  .features03-header {
+    padding: 0.75rem;
+  }
+
+  .features03-header h1 {
+    font-size: clamp(1.25rem, 6vw, 1.75rem);
+  }
+
+  .features03-header p {
+    font-size: 0.75rem;
+  }
+
+  .features03-grid {
+    width: 100%;
+    height: auto;
+    grid-template-columns: 1fr;
+    gap: 0.8rem;
+  }
+
+  .features03-stage {
+    width: min(100%, 25rem);
+    height: auto;
+    padding: 0.6rem;
+    transform: none;
+  }
+
+  .features03-card__visual {
+    height: 11rem;
+    flex: none;
+  }
+
+  .features-phone {
+    width: clamp(7rem, 50%, 9rem);
+  }
+
+  .features03-card__body {
+    min-height: 6rem;
+    gap: 0.35rem;
+    padding: 0.6rem;
+  }
+
+  .features03-card__step {
+    font-size: 0.65rem;
+  }
+
+  .features03-card__body h2 {
+    font-size: 1rem;
+  }
+
+  .features03-card__body p {
+    font-size: 0.7rem;
+  }
+
+  .features03-actions {
+    padding: 0;
+  }
+
+  .features03-home,
+  .features03-continue {
+    min-height: 2.5rem;
+    font-size: 0.75rem;
+  }
+
+  .features03-action-wrap {
+    padding: 0.3rem;
+  }
+
+  .features03-home {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cims-features-page,
+  .cims-features-page.cims-motion-ready .cims-feature-reveal,
+  .cims-features-page.cims-motion-ready .cims-feature-reveal.is-revealed,
+  .animate-phone-fade-in {
+    animation: none !important;
+    opacity: 1;
+    transition: none;
+  }
+}

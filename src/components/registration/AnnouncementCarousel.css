@@ -1,0 +1,97 @@
+.announcement-carousel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.announcement-carousel__stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(145deg, #027d6e, #034c3a 88%);
+}
+
+.announcement-carousel__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  animation: announcement-fade-in 450ms ease both;
+}
+
+.announcement-carousel__error {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  padding: 1rem;
+  color: white;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.announcement-carousel__controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 1.25rem;
+  left: 0;
+}
+
+.announcement-carousel__arrow {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: 9999px;
+  color: white;
+  transition: background-color 160ms ease;
+}
+
+.announcement-carousel__arrow:hover {
+  background: rgb(255 255 255 / 14%);
+}
+
+.announcement-carousel__dots {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.announcement-carousel__dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 58%);
+}
+
+.announcement-carousel__dot.is-active {
+  width: 1.35rem;
+  background: #facc15;
+}
+
+.announcement-carousel__arrow:focus-visible,
+.announcement-carousel__dot:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+
+@keyframes announcement-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .announcement-carousel__image {
+    animation: none;
+  }
+}
