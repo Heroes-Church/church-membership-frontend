@@ -143,7 +143,7 @@ function GuestMembershipJourney({ d, refresh }) {
 
 function MemberPanel({ title, subtitle, icon: Icon, action, children, className = '' }) {
   return (
-    <section className={`h-full min-w-0 overflow-hidden rounded-[var(--radius)] border border-border bg-card text-card-foreground shadow-sm ${className}`}>
+    <section className={`min-w-0 overflow-hidden rounded-[var(--radius)] border border-border bg-card text-card-foreground shadow-sm ${className}`}>
       <header className="flex min-h-[4.25rem] items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
           {Icon && (
@@ -297,10 +297,10 @@ export default function MemberDashboard({d,refresh}) {
         </div>
       )}
 
-      <section className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,1fr)]">
-        <Card variant="dashboard" icon={Megaphone} title="Latest announcements" className="h-full min-h-[20rem]">
+      <section className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,1fr)]">
+        <Card variant="dashboard" icon={Megaphone} title="Latest announcements">
           {d.announcements?.length ? (
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               {d.announcements.map((n) => {
                 const category = announcementCategory(n);
                 const relDate = relativeAnnouncementDate(n.published_at) || date(n.published_at, d.timezone);
@@ -313,7 +313,7 @@ export default function MemberDashboard({d,refresh}) {
                       <span className="text-xs text-muted-foreground">{relDate}</span>
                     </div>
                     <h4 className="text-base font-semibold text-card-foreground">{n.title}</h4>
-                    <p className="mt-1.5 text-sm leading-6 text-card-foreground">{n.body}</p>
+                    <p className="mt-1 text-sm leading-6 text-card-foreground">{n.body}</p>
                   </article>
                 );
               })}
@@ -327,29 +327,21 @@ export default function MemberDashboard({d,refresh}) {
           )}
         </Card>
 
-        <div className="space-y-5">
-          <MemberPanel
-            title="My Digital ID"
-            subtitle="Official church attendance credential"
-            icon={QrCode}
-          >
-            {d.digital_id ? (
-              <div className="space-y-3">
-                <p className="text-sm text-muted-foreground">
-                  Present your reusable Digital Church ID QR code to the attendance team on Sundays.
-                </p>
-                <Link
-                  to="/church-id"
-                  className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-heroes-green px-4 py-2 text-xs font-semibold text-church-primary-foreground shadow-sm transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-heroes-green"
-                >
-                  <QrCode size={14} aria-hidden="true" />
-                  Show My Church ID
-                </Link>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">Your digital ID is not available yet.</p>
-            )}
-          </MemberPanel>
+        <div className="space-y-4">
+          <AccountLinks d={d} refresh={refresh} />
+
+          {d.missing?.length > 0 && (
+            <MemberPanel title="Profile completion" subtitle="Keep your contact details current" icon={ClipboardList} action={{ label: 'Update', to: '/profile' }}>
+              <p className="text-sm text-muted-foreground">Missing details: {d.missing.join(', ')}</p>
+            </MemberPanel>
+          )}
+
+          {d.gathering && (
+            <MemberPanel title="Next Lighthouse gathering" icon={CalendarClock} action={{ label: 'View group', to: '/my-lighthouse' }}>
+              <strong className="block text-sm text-card-foreground">{d.gathering.title}</strong>
+              <p className="mt-1 text-xs text-muted-foreground">{date(d.gathering.confirmed_gathering_at, d.timezone, true)}</p>
+            </MemberPanel>
+          )}
 
           {d.enrolled && (
             <MemberPanel title="Membership milestones" subtitle={d.stage ? `Current step · ${d.stage}` : undefined} icon={UsersRound}>
@@ -363,30 +355,24 @@ export default function MemberDashboard({d,refresh}) {
             </MemberPanel>
           )}
 
-          {d.gathering && (
-            <MemberPanel title="Upcoming Lighthouse gathering" icon={CalendarClock}>
-              <strong className="block text-sm text-card-foreground">{d.gathering.title}</strong>
-              <p className="mt-1 text-xs text-muted-foreground">{date(d.gathering.confirmed_gathering_at, d.timezone, true)}</p>
+          {!(d.links?.length || d.missing?.length || d.gathering || d.enrolled) && (
+            <MemberPanel title="Quick links" subtitle="Your church life shortcuts" icon={BadgeCheck}>
+              <div className="divide-y divide-border text-sm">
+                <Link to="/profile" className="flex items-center justify-between py-2.5 font-medium text-card-foreground first:pt-0 hover:text-heroes-green">
+                  <span>My Profile</span>
+                  <ArrowRight size={14} aria-hidden="true" className="text-muted-foreground" />
+                </Link>
+                <Link to="/my-ministries" className="flex items-center justify-between py-2.5 font-medium text-card-foreground hover:text-heroes-green">
+                  <span>Explore Ministries</span>
+                  <ArrowRight size={14} aria-hidden="true" className="text-muted-foreground" />
+                </Link>
+                <Link to="/my-lighthouse" className="flex items-center justify-between py-2.5 font-medium text-card-foreground last:pb-0 hover:text-heroes-green">
+                  <span>My Lighthouse</span>
+                  <ArrowRight size={14} aria-hidden="true" className="text-muted-foreground" />
+                </Link>
+              </div>
             </MemberPanel>
           )}
-
-          {d.ministries?.length > 0 && (
-            <MemberPanel title="My ministries" subtitle="Active serving participation" icon={HandHeart}>
-              <ul className="divide-y divide-border">
-                {d.ministries.map((m) => (
-                  <li key={m.id} className="py-2 text-sm font-medium text-card-foreground first:pt-0 last:pb-0">{m.name}</li>
-                ))}
-              </ul>
-            </MemberPanel>
-          )}
-
-          {d.missing?.length > 0 && (
-            <MemberPanel title="Profile completion reminder" icon={ClipboardList} action={{ label: 'Update profile', to: '/profile' }}>
-              <p className="text-sm text-muted-foreground">Details to complete · {d.missing.join(', ')}</p>
-            </MemberPanel>
-          )}
-
-          <AccountLinks d={d} refresh={refresh} />
         </div>
       </section>
     </div>
