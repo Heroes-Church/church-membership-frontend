@@ -26,6 +26,7 @@ import {
   PageSkeleton,
 } from '../components/common/PageLayout';
 import { displayDate } from '../components/admin/followUpDisplay';
+import { ViewToggle } from '../components/admin/MinistryViews';
 import {
   addLighthouseMember,
   createLighthouse,
@@ -268,6 +269,12 @@ export default function LighthouseManagement() {
   const [listRevision, setListRevision] = useState(0);
   const [listState, setListState] = useState({ key: '', response: null, error: '' });
   const [createOpen, setCreateOpen] = useState(false);
+  const [view, setView] = useState(() => localStorage.getItem('heroes-lighthouse-view') === 'list' ? 'list' : 'grid');
+
+  function changeView(mode) {
+    localStorage.setItem('heroes-lighthouse-view', mode);
+    setView(mode);
+  }
 
   // Detail state
   const [detailRevision, setDetailRevision] = useState(0);
@@ -851,21 +858,24 @@ export default function LighthouseManagement() {
             className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-emerald-700 focus:outline-none"
           />
         </label>
-        <div className="flex items-center gap-2" role="radiogroup" aria-label="Filter Lighthouses">
-          {[['active', 'Active'], ['inactive', 'Inactive']].map(([val, label]) => (
-            <button
-              key={val}
-              type="button"
-              role="radio"
-              aria-checked={statusFilter === val}
-              onClick={() => { setPage(1); setStatusFilter(val); }}
-              className={statusFilter === val
-                ? 'rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white'
-                : 'rounded-full border border-gray-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50'}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2" role="radiogroup" aria-label="Filter Lighthouses">
+            {[['active', 'Active'], ['inactive', 'Inactive']].map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                role="radio"
+                aria-checked={statusFilter === val}
+                onClick={() => { setPage(1); setStatusFilter(val); }}
+                className={statusFilter === val
+                  ? 'rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white'
+                  : 'rounded-full border border-gray-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50'}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <ViewToggle view={view} onChange={changeView} />
         </div>
       </div>
 
@@ -878,7 +888,7 @@ export default function LighthouseManagement() {
             {search.trim() ? 'No Lighthouses match your search.' : `No ${statusFilter} Lighthouses found.`}
           </p>
         </PageCard>
-      ) : (
+      ) : view === 'grid' ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {groups.map((group) => (
             <Link
@@ -916,6 +926,59 @@ export default function LighthouseManagement() {
             </Link>
           ))}
         </div>
+      ) : (
+        <PageCard className="overflow-x-auto p-0">
+          <table className="w-full min-w-[40rem] text-left text-sm">
+            <thead>
+              <tr className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                <th scope="col" className="px-4 py-3">Lighthouse</th>
+                <th scope="col" className="px-4 py-3">Leader</th>
+                <th scope="col" className="px-4 py-3">Schedule &amp; Area</th>
+                <th scope="col" className="px-4 py-3">Members</th>
+                <th scope="col" className="px-4 py-3">Status</th>
+                <th scope="col" className="px-4 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {groups.map((group) => (
+                <tr key={group.id} className="hover:bg-gray-50/70">
+                  <td className="px-4 py-3">
+                    <div className="font-semibold text-gray-900">{group.name}</div>
+                    {group.description && (
+                      <div className="mt-0.5 line-clamp-1 text-xs text-gray-500">{group.description}</div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-gray-700">{group.leader_name || 'Unassigned'}</td>
+                  <td className="px-4 py-3 text-xs text-gray-600">
+                    {[group.schedule, group.area].filter(Boolean).join(' · ') || 'Not specified'}
+                  </td>
+                  <td className="px-4 py-3 font-medium text-gray-900">
+                    {group.active_members_count}
+                    {(group.pending_join_requests_count ?? 0) > 0 && (
+                      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                        {group.pending_join_requests_count} pending
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${group.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
+                      {group.is_active ? 'Active' : 'Inactive'}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <Link
+                      to={`/admin/lighthouses/${group.id}`}
+                      aria-label={`View details for ${group.name}`}
+                      className="inline-flex items-center rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-heroes-green hover:bg-emerald-50"
+                    >
+                      View Details
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </PageCard>
       )}
 
       {meta?.last_page > 1 && (

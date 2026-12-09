@@ -66,7 +66,7 @@ function PermissionChoices({ items, selected, onToggle, onToggleGroup }) {
                 ref={node => {
                   if (node) node.indeterminate = partiallySelected;
                 }}
-                onChange={event => onToggleGroup(available, event.target.checked)} />
+                onChange={event => onToggleGroup?.(available, event.target.checked)} />
               <span className="access-check-indicator" aria-hidden="true" />
               <span>{group}</span>
             </label>
@@ -91,7 +91,7 @@ function SaveRow({ dirty, busy, onReset, label }) {
 
 const matches = (text, query) => text.toLowerCase().includes(query.trim().toLowerCase());
 const differs = (current, next) => current.length !== next.length || next.some(id => !current.includes(id));
-const toggle = (items, id, checked) => checked ? [...items, id] : items.filter(item => item !== id);
+const toggle = (items, id, checked) => checked ? [...new Set([...items, id])] : items.filter(item => item !== id);
 const accountStatusLabels = {
   active: 'Active',
   pending: 'Pending activation',
@@ -123,11 +123,14 @@ export function MembersPanel({ data, busy, save, goToTab }) {
   const member = data.members.find(item => item.id === memberId);
   const members = data.members.filter(item => matches(`${item.name} ${item.email}`, search));
   const draft = drafts[memberId] || {};
-  const currentRole = member?.standard_roles.length === 1 ? member.standard_roles[0] : '';
+  const memberStandardRoles = member?.standard_roles ?? [];
+  const memberCustomRoleIds = member?.custom_role_ids ?? [];
+  const memberDirectPermissions = member?.direct_permission_ids ?? [];
+  const currentRole = memberStandardRoles.length === 1 ? memberStandardRoles[0] : '';
   const standardRole = draft.standard_role ?? currentRole;
   const roleChanged = Boolean(standardRole && standardRole !== currentRole);
-  const customRoleIds = draft.custom_role_ids ?? member?.custom_role_ids ?? [];
-  const directPermissions = draft.direct_permission_ids ?? member?.direct_permission_ids ?? [];
+  const customRoleIds = draft.custom_role_ids ?? memberCustomRoleIds;
+  const directPermissions = draft.direct_permission_ids ?? memberDirectPermissions;
   const canChangeToMemberOrLeader = member?.email_verified && member?.has_member_profile;
   const needsClassConfirmation = roleChanged && standardRole === 'Member';
   const customRoles = data.roles.filter(role => customRoleIds.includes(role.id));
@@ -140,8 +143,8 @@ export function MembersPanel({ data, busy, save, goToTab }) {
     }
   }
 
-  const customRolesChanged = member && differs(member.custom_role_ids, customRoleIds);
-  const permissionsChanged = member && differs(member.direct_permission_ids, directPermissions);
+  const customRolesChanged = member && differs(memberCustomRoleIds, customRoleIds);
+  const permissionsChanged = member && differs(memberDirectPermissions, directPermissions);
   const dirty = roleChanged || customRolesChanged || permissionsChanged;
 
   function edit(changes) {
@@ -324,7 +327,15 @@ export function MembersPanel({ data, busy, save, goToTab }) {
               const sources = inherited.get(permission.route);
               return { ...getPermissionChoice(permission), source: sources && `Through ${[...sources].join(', ')}` };
             })} selected={directPermissions}
-              onToggle={(id, checked) => edit({ direct_permission_ids: toggle(directPermissions, id, checked) })} />
+              onToggle={(id, checked) => edit({ direct_permission_ids: toggle(directPermissions, id, checked) })}
+              onToggleGroup={(permissions, checked) => {
+                const ids = permissions.map(item => item.id);
+                edit({
+                  direct_permission_ids: checked
+                    ? [...new Set([...directPermissions, ...ids])]
+                    : directPermissions.filter(id => !ids.includes(id)),
+                });
+              }} />
               : <button type="button" className="access-link" onClick={() => goToTab('permissions')}>Set up a permission</button>}
           </div>
 
