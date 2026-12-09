@@ -17,6 +17,19 @@ const emptyStates = {
 
 const actionClass = 'flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#005E55] disabled:opacity-50';
 
+async function triggerPngDownload(dataUrl, filename) {
+  const response = await fetch(dataUrl);
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.download = filename;
+  link.href = objectUrl;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
+
 function CredentialCard({ accountName }) {
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState(null);
@@ -54,13 +67,27 @@ function CredentialCard({ accountName }) {
     try {
       const { toPng } = await import('html-to-image');
       if (cardRef.current !== card || getToken() !== token) return;
-      const png = await toPng(card, { pixelRatio: 3, backgroundColor: '#ffffff' });
+      let png;
+      try {
+        png = await toPng(card, {
+          pixelRatio: 3,
+          backgroundColor: '#ffffff',
+          skipFonts: true,
+          cacheBust: true,
+        });
+      } catch {
+        // Retry without external <img> elements if a cross-origin logo or avatar blocks canvas export.
+        png = await toPng(card, {
+          pixelRatio: 3,
+          backgroundColor: '#ffffff',
+          skipFonts: true,
+          filter: (node) => node.tagName !== 'IMG',
+        });
+      }
       if (cardRef.current !== card || getToken() !== token) return;
-      const download = document.createElement('a');
-      download.download = 'digital-church-id.png';
-      download.href = png;
-      download.click();
-    } catch {
+      await triggerPngDownload(png, 'digital-church-id.png');
+    } catch (error) {
+      console.error('Digital Church ID PNG export failed:', error);
       if (cardRef.current === card && getToken() === token) {
         setSaveError('The ID could not be saved. Try again or use Print ID.');
       }
@@ -110,12 +137,11 @@ function CredentialCard({ accountName }) {
             </header>
             <div className="flex flex-col items-center px-5 py-5">
               {id.profile_picture
-                ? <img src={id.profile_picture} alt="" className="h-16 w-16 rounded-full object-cover" />
-                : <div aria-hidden="true" className="flex h-16 w-16 items-center justify-center rounded-full bg-[#E0F2EF] text-xl font-bold text-[#005E55]">{initials}</div>}
+                ? <img src={id.profile_picture} alt="" className="h-24 w-24 rounded-full object-cover ring-2 ring-[#005E55]/15" />
+                : <div aria-hidden="true" className="flex h-24 w-24 items-center justify-center rounded-full bg-[#E0F2EF] text-2xl font-bold text-[#005E55] ring-2 ring-[#005E55]/15">{initials}</div>}
               <p className="mt-3 max-w-full break-words text-center text-xl font-bold text-slate-900">{id.display_name}</p>
-              <p className="mt-1 text-center text-sm text-[#005E55]">{id.classification || 'Classification unavailable'}</p>
-              <p className="mt-1 text-sm text-slate-600">{id.attendance_reference}</p>
-              <span className="mt-2 rounded-full bg-[#E0F2EF] px-2 py-1 text-xs font-semibold text-[#005E55]">Active credential</span>
+              <span className="mt-1.5 rounded-full bg-[#E0F2EF] px-3 py-1 text-xs font-semibold text-[#005E55]">{id.classification || 'Member'}</span>
+              <p className="mt-1.5 text-sm text-slate-600">{id.attendance_reference}</p>
               <div className="mt-2 w-full"><QrPayload value={id.qr_payload} /></div>
               <p className="text-center text-xs leading-5 text-slate-600">Present this code to authorized attendance personnel.</p>
             </div>

@@ -16,6 +16,7 @@ import {
   UsersRound,
 } from 'lucide-react';
 import ChurchBrand from '../common/ChurchBrand';
+import AlertDialog from '../common/AlertDialog';
 import { PageSkeleton } from '../common/PageLayout';
 import AdminSidebar from '../admin/AdminSidebar';
 import { adminNavigationSections } from '../admin/adminNavigation';
@@ -82,6 +83,7 @@ const DashboardLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
+  const [confirmSignOutOpen, setConfirmSignOutOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() =>
     window.matchMedia('(max-width: 639px)').matches,
   );
@@ -104,13 +106,20 @@ const DashboardLayout = () => {
     '/admin/attendance/kiosk';
   const searchItems = getSearchItems(currentUser, hasWorkspace);
 
+  function requestSignOut() {
+    if (signingOut) return;
+    setConfirmSignOutOpen(true);
+  }
+
   async function handleSignOut() {
     if (signingOut) return;
     setSigningOut(true);
     try {
       await signOut();
+      setConfirmSignOutOpen(false);
       navigate('/', { replace: true });
     } catch (error) {
+      setConfirmSignOutOpen(false);
       navigate('/', {
         replace: true,
         state: error?.status === 401 ? undefined : { logoutUnconfirmed: true },
@@ -119,6 +128,21 @@ const DashboardLayout = () => {
       setSigningOut(false);
     }
   }
+
+  const signOutDialog = (
+    <AlertDialog
+      open={confirmSignOutOpen}
+      onClose={() => {
+        if (!signingOut) setConfirmSignOutOpen(false);
+      }}
+      onConfirm={handleSignOut}
+      title="Sign out?"
+      description="You will need to sign in again to access your account."
+      confirmLabel={signingOut ? 'Signing out…' : 'Sign out'}
+      cancelLabel="Cancel"
+      variant="warning"
+    />
+  );
 
   useEffect(() => {
     const handleSearchShortcut = (event) => {
@@ -136,7 +160,12 @@ const DashboardLayout = () => {
     return <Navigate to="/" replace />;
   }
   if (isAttendanceKiosk && status === 'authenticated' && canOpenRoute) {
-    return <Outlet context={{ currentUser, signOut: handleSignOut }} />;
+    return (
+      <>
+        <Outlet context={{ currentUser, signOut: requestSignOut }} />
+        {signOutDialog}
+      </>
+    );
   }
 
   return (
@@ -158,7 +187,7 @@ const DashboardLayout = () => {
         <AdminSidebar
           user={workspaceUser}
           isCollapsed={isSidebarCollapsed}
-          onLogout={handleSignOut}
+          onLogout={requestSignOut}
           signingOut={signingOut}
           inboxUnreadCount={inbox.counts.unread}
         />
@@ -396,7 +425,7 @@ const DashboardLayout = () => {
                       type="button"
                       onClick={(event) => {
                         closeDetailsMenu(event);
-                        handleSignOut();
+                        requestSignOut();
                       }}
                       disabled={signingOut}
                       className="mt-1 flex h-8 w-full items-center gap-2 border-t border-gray-100 px-2.5 pt-1 text-left text-[12px] text-gray-700 hover:text-red-700 disabled:opacity-60"
@@ -420,7 +449,7 @@ const DashboardLayout = () => {
             setIsSidebarCollapsed((current) => !current)
           }
           onOpenSearch={() => setIsSearchOpen(true)}
-          onLogout={handleSignOut}
+          onLogout={requestSignOut}
           signingOut={signingOut}
           hasSession={Boolean(getToken())}
           inbox={inbox}
@@ -445,6 +474,7 @@ const DashboardLayout = () => {
         onClose={() => setIsSearchOpen(false)}
         items={searchItems}
       />
+      {signOutDialog}
     </div>
   );
 };

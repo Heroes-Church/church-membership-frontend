@@ -105,3 +105,32 @@ export function restoreMemberRecord(id) {
 export function getFamilyGroup(id, signal) {
   return apiRequest(`/api/v1/family-groups/${id}`, { signal });
 }
+
+export function issueIdentityCredential(identityId) {
+  return apiRequest(`/api/v1/attendance/identities/${identityId}/credential`, { method: 'POST' });
+}
+
+export function replaceIdentityCredential(identityId, reason) {
+  return apiRequest(`/api/v1/attendance/identities/${identityId}/credential/replace`, {
+    method: 'POST',
+    body: { reason },
+  });
+}
+
+export function revokeCredential(credentialId, reason) {
+  return apiRequest(`/api/v1/attendance/credentials/${credentialId}/revoke`, {
+    method: 'POST',
+    body: { reason },
+  });
+}
+
+export function batchMemberDigitalIds({ action, memberIds, reason }) {
+  return apiRequest('/api/v1/attendance/credentials/batch', {
+    method: 'POST',
+    body: {
+      action,
+      member_ids: memberIds,
+      ...(reason ? { reason } : {}),
+    },
+  });
+}

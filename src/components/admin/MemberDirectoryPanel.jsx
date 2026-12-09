@@ -14,8 +14,9 @@ import {
   memberInitials, relativeTime, statusLabel,
 } from './followUpDisplay';
 import {
-  archiveMemberRecord, createMemberRecord, getFamilyGroup, getMemberRecord,
-  listMemberRecords, restoreMemberRecord, updateMemberRecord,
+  archiveMemberRecord, batchMemberDigitalIds, createMemberRecord, getFamilyGroup, getMemberRecord,
+  issueIdentityCredential, listMemberRecords, replaceIdentityCredential, restoreMemberRecord,
+  revokeCredential, updateMemberRecord,
 } from '../../services/memberApi';
 
 const fields = [
@@ -38,6 +39,10 @@ const createFields = [
   ['family_group_id', 'Family group ID', 'number'],
 ];
 const genderOptions = ['Male', 'Female', 'Prefer not to say'];
+const membershipStatusOptions = [
+  { value: 'unclassified', label: 'Unclassified' },
+  { value: 'active', label: 'Member (Active)' },
+];
 const inputClass = 'mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 focus:border-heroes-green focus:outline-none focus:ring-2 focus:ring-heroes-green/20';
 const buttonClass = 'rounded-md border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 disabled:opacity-50';
 const primaryClass = 'rounded-lg bg-heroes-green px-4 py-2 text-sm font-semibold text-church-primary-foreground transition hover:opacity-90 disabled:opacity-50';
@@ -136,6 +141,7 @@ function MemberAction({ action, member, onClose, onSuccess }) {
   const [form, setForm] = useState(() => Object.fromEntries(
     specs.map(([name]) => [name, String(editing ? member[name] ?? '' : '')])
   ));
+  const [membershipStatus, setMembershipStatus] = useState(() => member?.membership_status?.code || 'unclassified');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -186,6 +192,12 @@ function MemberAction({ action, member, onClose, onSuccess }) {
       if (body.date_of_birth && body.date_of_birth >= localDate) {
         validation.date_of_birth = ['Date of birth must be before today.'];
       }
+      if (editing) {
+        const initialStatus = member.membership_status?.code || 'unclassified';
+        if (membershipStatus !== initialStatus) {
+          body.membership_status = membershipStatus;
+        }
+      }
       if (editing && !Object.keys(body).length) {
         setNotice('Change a field before saving.');
         return;
@@ -224,6 +236,31 @@ function MemberAction({ action, member, onClose, onSuccess }) {
               <FormField key={spec[0]} spec={spec} form={form} errors={errors} creating={creating}
                 onChange={(name, value) => setForm((current) => ({ ...current, [name]: value }))} />
             ))}
+            {editing && (
+              <label className="text-sm font-medium text-gray-700 sm:col-span-2">
+                Member classification
+                <select
+                  name="membership_status"
+                  value={membershipStatus}
+                  onChange={(event) => setMembershipStatus(event.target.value)}
+                  aria-invalid={Boolean(errors.membership_status)}
+                  aria-describedby={errors.membership_status ? 'error-membership_status' : undefined}
+                  className={inputClass}
+                >
+                  {!membershipStatusOptions.some((option) => option.value === membershipStatus) && (
+                    <option value={membershipStatus}>{member.membership_status?.name || membershipStatus}</option>
+                  )}
+                  {membershipStatusOptions.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+                {errors.membership_status && (
+                  <span id="error-membership_status" className="mt-1 block text-red-700">
+                    {errors.membership_status.join(' ')}
+                  </span>
+                )}
+              </label>
+            )}
           </fieldset>
         )}
         {archiving && (
@@ -264,6 +301,178 @@ function MemberAction({ action, member, onClose, onSuccess }) {
   );
 }
 
+function MemberDigitalIdSection({ member, permissions, onChanged }) {
+  const canIssue = permissions.includes('attendance.credentials.issue');
+  const canRevoke = permissions.includes('attendance.credentials.revoke');
+  const status = member.digital_id_status || 'not_issued';
+  const [mode, setMode] = useState(null);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  if (!canIssue && !canRevoke) return null;
+
+  const badge = {
+    active: { label: 'Active', tone: 'emerald' },
+    revoked: { label: 'Revoked', tone: 'amber' },
+    not_issued: { label: 'Not issued', tone: 'gray' },
+  }[status] || { label: 'Not issued', tone: 'gray' };
+
+  async function handleIssue() {
+    setBusy(true);
+    setError('');
+    try {
+      if (member.attendance_identity_id) {
+        await issueIdentityCredential(member.attendance_identity_id);
+      } else {
+        const response = await batchMemberDigitalIds({ action: 'issue', memberIds: [member.id] });
+        if (response?.data?.failed > 0) {
+          throw new Error(response.data.errors?.[0]?.message || 'Could not issue Digital ID.');
+        }
+      }
+      showToast({ title: 'Digital Church ID issued.', variant: 'success' });
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleReasonSubmit(event) {
+    event.preventDefault();
+    const trimmed = reason.trim();
+    if (!trimmed) {
+      setError('Enter a reason.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      if (mode === 'replace') {
+        await replaceIdentityCredential(member.attendance_identity_id, trimmed);
+        showToast({ title: 'Digital Church ID replaced.', variant: 'success' });
+      } else if (mode === 'revoke') {
+        await revokeCredential(member.digital_id_credential_id, trimmed);
+        showToast({ title: 'Digital Church ID revoked.', variant: 'success' });
+      }
+      setMode(null);
+      setReason('');
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="mt-5 rounded-lg border border-gray-200 bg-gray-50 p-4" aria-label="Digital Church ID">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold text-gray-900">Digital Church ID</h3>
+          <p className="text-xs text-gray-600">Manage this member&apos;s QR attendance credential.</p>
+        </div>
+        <DirectoryBadge label={badge.label} tone={badge.tone} />
+      </div>
+      <ErrorNotice message={error} />
+      {!member.archived_at && !mode && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {status === 'not_issued' && canIssue && (
+            <button type="button" disabled={busy} onClick={handleIssue} className={primaryClass}>
+              {busy ? 'Issuing…' : 'Issue Digital ID'}
+            </button>
+          )}
+          {(status === 'active' || status === 'revoked') && canIssue && canRevoke && member.attendance_identity_id && (
+            <button type="button" disabled={busy} onClick={() => { setError(''); setReason(''); setMode('replace'); }} className={buttonClass}>
+              Replace Digital ID
+            </button>
+          )}
+          {status === 'active' && canRevoke && member.digital_id_credential_id && (
+            <button type="button" disabled={busy} onClick={() => { setError(''); setReason(''); setMode('revoke'); }} className={buttonClass}>
+              Revoke Digital ID
+            </button>
+          )}
+        </div>
+      )}
+      {mode && (
+        <form onSubmit={handleReasonSubmit} className="mt-3 space-y-2">
+          <label className="block text-xs font-medium text-gray-700">
+            {mode === 'replace' ? 'Replacement reason *' : 'Revocation reason *'}
+            <input
+              type="text"
+              required
+              maxLength={255}
+              disabled={busy}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder={mode === 'replace' ? 'e.g. Lost device or compromised QR' : 'e.g. Inactive or requested revocation'}
+              className={inputClass}
+            />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={busy} className={primaryClass}>
+              {busy ? 'Saving…' : mode === 'replace' ? 'Confirm Replace' : 'Confirm Revoke'}
+            </button>
+            <button type="button" disabled={busy} onClick={() => { setMode(null); setError(''); }} className={buttonClass}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
+function BatchDigitalIdDialog({ action, count, busy, error, onClose, onConfirm }) {
+  const [reason, setReason] = useState('');
+  const needsReason = action === 'replace' || action === 'revoke';
+  const title = {
+    issue: `Issue Digital IDs (${count})`,
+    replace: `Replace Digital IDs (${count})`,
+    revoke: `Revoke Digital IDs (${count})`,
+  }[action];
+
+  function submit(event) {
+    event.preventDefault();
+    onConfirm(reason.trim());
+  }
+
+  return (
+    <Modal title={title} busy={busy} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <ErrorNotice message={error} />
+        <p className="text-sm text-gray-700">
+          {action === 'issue' && `Issue Digital Church IDs for ${count} selected member${count === 1 ? '' : 's'}? Members who already have an active Digital ID will be skipped.`}
+          {action === 'replace' && `Replace existing Digital Church IDs for ${count} selected member${count === 1 ? '' : 's'}? Active credentials will be revoked and reissued.`}
+          {action === 'revoke' && `Revoke active Digital Church IDs for ${count} selected member${count === 1 ? '' : 's'}?`}
+        </p>
+        {needsReason && (
+          <label className="block text-sm font-medium text-gray-700">
+            Reason *
+            <input
+              type="text"
+              required
+              maxLength={255}
+              disabled={busy}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder={action === 'replace' ? 'e.g. Annual credential rotation' : 'e.g. Membership status review'}
+              className={inputClass}
+            />
+          </label>
+        )}
+        <footer className="flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-4">
+          <button type="button" disabled={busy} onClick={onClose} className={buttonClass}>Cancel</button>
+          <button type="submit" disabled={busy} className={primaryClass}>
+            {busy ? 'Processing…' : title}
+          </button>
+        </footer>
+      </form>
+    </Modal>
+  );
+}
+
 function MemberProfile({ member, permissions, currentUserId, onClose, onAction, onFollowUpChange, success }) {
   const familyId = member.family_group_id;
   const [family, setFamily] = useState(null);
@@ -299,18 +508,15 @@ function MemberProfile({ member, permissions, currentUserId, onClose, onAction, 
         {family?.id === familyId && familyId && (
           <div><dt className="text-xs font-semibold text-gray-600">Family group</dt><dd className="text-sm">{family.name}</dd></div>
         )}
-        {member.attendance_summary && (
-          <>
-            <div><dt className="text-xs font-semibold text-gray-600">Membership status</dt>
-              <dd className="text-sm">{member.membership_status?.name || 'Unavailable'}</dd></div>
-            <div><dt className="text-xs font-semibold text-gray-600">Account status</dt>
-              <dd className="text-sm">{statusLabel(member.account_status) || 'Unavailable'}</dd></div>
-            <div><dt className="text-xs font-semibold text-gray-600">Date joined</dt>
-              <dd className="text-sm">{displayDate(member.date_joined?.slice(0, 10)) || 'Not provided'}</dd></div>
-          </>
-        )}
+        <div><dt className="text-xs font-semibold text-gray-600">Member classification</dt>
+          <dd className="text-sm">{member.membership_status?.name || 'Unclassified'}</dd></div>
+        <div><dt className="text-xs font-semibold text-gray-600">Account status</dt>
+          <dd className="text-sm">{statusLabel(member.account_status) || 'Unavailable'}</dd></div>
+        <div><dt className="text-xs font-semibold text-gray-600">Date joined</dt>
+          <dd className="text-sm">{displayDate(member.date_joined?.slice(0, 10)) || 'Not provided'}</dd></div>
       </dl>
       <ErrorNotice message={familyError} />
+      <MemberDigitalIdSection member={member} permissions={permissions} onChanged={onFollowUpChange} />
       <MemberFollowUpSection member={member} permissions={permissions} currentUserId={currentUserId}
         onChange={onFollowUpChange} />
       <MissingPermissions permissions={permissions}
@@ -361,11 +567,18 @@ export default function MemberDirectoryPanel({
   const canViewArchived = permissions.includes('members.archive') || permissions.includes('members.restore');
   const monitoring = canView && permissions.includes(followUpPermissions.status);
   const canCertifyCoverage = permissions.includes(followUpPermissions.coverage);
+  const canIssueDigitalId = permissions.includes('attendance.credentials.issue');
+  const canRevokeDigitalId = permissions.includes('attendance.credentials.revoke');
+  const canManageDigitalId = canIssueDigitalId || canRevokeDigitalId;
   const [directory, setDirectory] = useState(null);
   const [page, setPage] = useState(1);
   const [archived, setArchived] = useState(false);
   const [dueOnly, setDueOnly] = useState(false);
   const [showCoverage, setShowCoverage] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [batchAction, setBatchAction] = useState(null);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchError, setBatchError] = useState('');
   const [profileRevision, setProfileRevision] = useState(0);
   const [search, setSearch] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -414,6 +627,53 @@ export default function MemberDirectoryPanel({
   const members = current?.response?.data ?? [];
   const meta = current?.response?.meta;
   const lastPage = meta?.last_page ?? 1;
+  const visibleIds = members.map((member) => member.id);
+  const selectedOnPage = selectedIds.filter((id) => visibleIds.includes(id));
+  const allVisibleSelected = visibleIds.length > 0 && selectedOnPage.length === visibleIds.length;
+  const showBatchSelection = canManageDigitalId && !archived && members.length > 0;
+
+  function toggleMemberSelection(id) {
+    setSelectedIds((currentIds) => (
+      currentIds.includes(id) ? currentIds.filter((item) => item !== id) : [...currentIds, id]
+    ));
+  }
+
+  function toggleAllVisible() {
+    setSelectedIds((currentIds) => {
+      if (allVisibleSelected) {
+        return currentIds.filter((id) => !visibleIds.includes(id));
+      }
+      return Array.from(new Set([...currentIds, ...visibleIds]));
+    });
+  }
+
+  async function submitBatchDigitalId(reason) {
+    if (!batchAction || selectedIds.length === 0) return;
+    setBatchBusy(true);
+    setBatchError('');
+    try {
+      const response = await batchMemberDigitalIds({
+        action: batchAction,
+        memberIds: selectedIds,
+        reason,
+      });
+      const summary = response?.data || {};
+      const verb = { issue: 'Issued', replace: 'Replaced', revoke: 'Revoked' }[batchAction];
+      const parts = [`${verb} ${summary.succeeded ?? 0}`];
+      if (summary.skipped) parts.push(`${summary.skipped} skipped`);
+      if (summary.failed) parts.push(`${summary.failed} failed`);
+      const text = `Digital ID batch complete: ${parts.join(', ')}.`;
+      setSuccess(text);
+      showToast({ title: text, variant: summary.failed ? 'warning' : 'success' });
+      setBatchAction(null);
+      setSelectedIds([]);
+      setRevision((value) => value + 1);
+    } catch (error) {
+      setBatchError(errorMessage(error));
+    } finally {
+      setBatchBusy(false);
+    }
+  }
   const activeChip = archived ? 'archived' : dueOnly ? 'due' : 'current';
   const filterChips = [
     { id: 'current', label: 'Current members', visible: true },
@@ -531,12 +791,62 @@ export default function MemberDirectoryPanel({
               {query ? 'No members match your search and filters.' : dueOnly ? 'No members are eligible to start a follow-up.' : archived ? 'No deactivated records found.' : 'No active records found.'}
             </p>
           )}
+          {current?.response && showBatchSelection && selectedIds.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5">
+              <p className="text-sm font-medium text-emerald-950">
+                {selectedIds.length} member{selectedIds.length === 1 ? '' : 's'} selected
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {canIssueDigitalId && (
+                  <button
+                    type="button"
+                    onClick={() => { setBatchError(''); setBatchAction('issue'); }}
+                    className={primaryClass}
+                  >
+                    Issue Digital IDs
+                  </button>
+                )}
+                {canIssueDigitalId && canRevokeDigitalId && (
+                  <button
+                    type="button"
+                    onClick={() => { setBatchError(''); setBatchAction('replace'); }}
+                    className={buttonClass}
+                  >
+                    Replace Digital IDs
+                  </button>
+                )}
+                {canRevokeDigitalId && (
+                  <button
+                    type="button"
+                    onClick={() => { setBatchError(''); setBatchAction('revoke'); }}
+                    className={buttonClass}
+                  >
+                    Revoke Digital IDs
+                  </button>
+                )}
+                <button type="button" onClick={() => setSelectedIds([])} className={buttonClass}>
+                  Clear
+                </button>
+              </div>
+            </div>
+          )}
           {current?.response && (
             <div className="mt-4 max-w-full overflow-x-auto rounded-xl border border-gray-200 focus-visible:outline-2 focus-visible:outline-emerald-700"
               role="region" aria-label="Member directory table" tabIndex={0}>
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase text-gray-500">
+                    {showBatchSelection && (
+                      <th scope="col" className="w-10 px-3 py-2.5">
+                        <input
+                          type="checkbox"
+                          checked={allVisibleSelected}
+                          onChange={toggleAllVisible}
+                          aria-label="Select all members on this page"
+                          className="h-4 w-4 rounded border-gray-300 text-emerald-700 focus:ring-emerald-700"
+                        />
+                      </th>
+                    )}
                     <th scope="col" className="px-3 py-2.5">Member</th>
                     <th scope="col" className="px-3 py-2.5">Membership</th>
                     <th scope="col" className="px-3 py-2.5">Last attendance</th>
@@ -566,6 +876,21 @@ export default function MemberDirectoryPanel({
                         }}
                         className="cursor-pointer border-b border-gray-100 hover:bg-gray-50 focus-visible:bg-emerald-50 focus-visible:outline-none"
                       >
+                        {showBatchSelection && (
+                          <td
+                            className="w-10 px-3 py-3"
+                            onClick={(event) => event.stopPropagation()}
+                            onKeyDown={(event) => event.stopPropagation()}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selectedIds.includes(member.id)}
+                              onChange={() => toggleMemberSelection(member.id)}
+                              aria-label={`Select ${name}`}
+                              className="h-4 w-4 rounded border-gray-300 text-emerald-700 focus:ring-emerald-700"
+                            />
+                          </td>
+                        )}
                         <th scope="row" className="px-3 py-3 font-medium">
                           <div className="flex items-center gap-3">
                             <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-xs font-semibold text-emerald-800">
@@ -688,6 +1013,16 @@ export default function MemberDirectoryPanel({
       {action && (
         <MemberAction key={action} action={action} member={profile?.member}
           onClose={() => setAction(null)} onSuccess={onSuccess} />
+      )}
+      {batchAction && (
+        <BatchDigitalIdDialog
+          action={batchAction}
+          count={selectedIds.length}
+          busy={batchBusy}
+          error={batchError}
+          onClose={() => { setBatchAction(null); setBatchError(''); }}
+          onConfirm={submitBatchDigitalId}
+        />
       )}
     </section>
   );
