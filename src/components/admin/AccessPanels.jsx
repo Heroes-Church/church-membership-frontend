@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, KeyRound, Mail, Pencil, Plus, Search, ShieldCheck, UserRound, X } from 'lucide-react';
+import { ChevronDown, KeyRound, Mail, Pencil, Plus, Search, ShieldCheck, Trash2, UserRound, X } from 'lucide-react';
 import AlertDialog from '../common/AlertDialog';
 import SideDrawer from '../common/SideDrawer';
 import StatusAlert from '../common/StatusAlert';
@@ -318,7 +318,10 @@ export function MembersPanel({ data, busy, save, goToTab }) {
               source: !role.assignable && 'Only admins with all of this role’s permissions can assign it.',
             }))} selected={customRoleIds}
               onToggle={(id, checked) => edit({ custom_role_ids: toggle(customRoleIds, id, checked) })} />
-              : <button type="button" className="access-link" onClick={() => goToTab('roles')}>Set up a custom role</button>}
+              : <button type="button" className="access-link" onClick={() => {
+                  setMemberId(null);
+                  goToTab('roles');
+                }}>Set up a custom role</button>}
           </div>
 
           <div className="access-editor-group">
@@ -336,7 +339,10 @@ export function MembersPanel({ data, busy, save, goToTab }) {
                     : directPermissions.filter(id => !ids.includes(id)),
                 });
               }} />
-              : <button type="button" className="access-link" onClick={() => goToTab('permissions')}>Set up a permission</button>}
+              : <button type="button" className="access-link" onClick={() => {
+                  setMemberId(null);
+                  goToTab('permissions');
+                }}>Set up a permission</button>}
           </div>
 
           {dirty && <p className="access-save-hint access-muted">After saving, this person will need to sign in again.</p>}
@@ -356,20 +362,29 @@ export function MembersPanel({ data, busy, save, goToTab }) {
   </div>;
 }
 
-export function RolesPanel({ data, busy, create, save, goToTab, createOpen, onCreateOpen, onCreateClose }) {
+export function RolesPanel({ data, busy, create, save, remove, goToTab, createOpen, onCreateOpen, onCreateClose }) {
   const [roleId, setRoleId] = useState(
     data.roles.find(item => item.editable !== false)?.id ?? data.roles[0]?.id ?? null,
   );
   const [drafts, setDrafts] = useState({});
   const [name, setName] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const createDialogRef = useRef(null);
   const createNameRef = useRef(null);
-  const role = data.roles.find(item => item.id === roleId);
+  const role = data.roles.find(item => item.id === roleId)
+    ?? data.roles.find(item => item.editable !== false)
+    ?? data.roles[0]
+    ?? null;
+  const activeRoleId = role?.id ?? null;
   const permissionCatalog = role?.permission_details || data.permissions;
   const current = role?.permissions.filter(id => permissionCatalog.some(permission => permission.id === id)) || [];
-  const selected = drafts[roleId] ?? current;
+  const selected = drafts[activeRoleId] ?? current;
   const dirty = differs(current, selected);
+  const canDeleteRole = Boolean(role && !role.system && role.deletable !== false && role.editable !== false);
+  const assignedUserCount = role
+    ? data.members.filter(item => (item.custom_role_ids || []).includes(role.id)).length
+    : 0;
   const selectablePermissionIds = permissionCatalog
     .filter(permission => role?.additions_allowed !== false || current.includes(permission.id))
     .map(permission => permission.id);
@@ -392,12 +407,12 @@ export function RolesPanel({ data, busy, create, save, goToTab, createOpen, onCr
 
   function toggleAllPermissions(checked) {
     setDrafts(currentDrafts => {
-      const currentSelection = currentDrafts[roleId] ?? current;
+      const currentSelection = currentDrafts[activeRoleId] ?? current;
       const selectable = new Set(selectablePermissionIds);
       const retained = currentSelection.filter(id => !selectable.has(id));
       return {
         ...currentDrafts,
-        [roleId]: checked
+        [activeRoleId]: checked
           ? [...new Set([...retained, ...selectablePermissionIds])]
           : retained,
       };
@@ -430,8 +445,27 @@ export function RolesPanel({ data, busy, create, save, goToTab, createOpen, onCr
     return true;
   }
 
+  async function confirmDelete() {
+    if (!role || !remove) return false;
+    const deletedId = role.id;
+    const deleted = await remove(role);
+    if (!deleted) {
+      setDeleteConfirmOpen(false);
+      return true;
+    }
+    const remaining = data.roles.filter(item => item.id !== deletedId);
+    const nextRole = remaining.find(item => item.editable !== false) ?? remaining[0] ?? null;
+    setRoleId(nextRole?.id ?? null);
+    setDrafts(currentDrafts => {
+      const next = { ...currentDrafts };
+      delete next[deletedId];
+      return next;
+    });
+    return true;
+  }
+
   function reset() {
-    setDrafts(currentDrafts => ({ ...currentDrafts, [roleId]: undefined }));
+    setDrafts(currentDrafts => ({ ...currentDrafts, [activeRoleId]: undefined }));
   }
 
   return <div className="access-stack">
@@ -490,7 +524,7 @@ export function RolesPanel({ data, busy, create, save, goToTab, createOpen, onCr
           </div>
         </div>
         <form onSubmit={updateRole}>
-          <fieldset className="access-editor" disabled={busy || role.editable === false}>
+          <div className="access-editor">
             <header className="access-role-header">
               <div>
                 <div className="access-role-title">
@@ -502,7 +536,7 @@ export function RolesPanel({ data, busy, create, save, goToTab, createOpen, onCr
                 <p className="access-muted">Access to the modules and actions assigned to this role.</p>
                 {role.system && <p className="access-muted">
                   Built-in role permissions are read-only.{' '}
-                  <button type="button" className="access-link" onClick={onCreateOpen}>Create a custom role</button>
+                  <button type="button" className="access-link" disabled={busy} onClick={onCreateOpen}>Create a custom role</button>
                   {' '}to choose editable permissions.
                 </p>}
                 {role.editable === false && !role.system && <p className="access-muted">This role is outside your editing permissions.</p>}
@@ -511,37 +545,51 @@ export function RolesPanel({ data, busy, create, save, goToTab, createOpen, onCr
               <div className="access-permission-toolbar">
                 <label className="access-select-all">
                   <input className="access-check-input" type="checkbox"
+                    disabled={busy || role.editable === false}
                     checked={allPermissionsSelected}
                     onChange={event => toggleAllPermissions(event.target.checked)} />
                   <span className="access-check-indicator" aria-hidden="true" />
                   <span>Select all</span>
                 </label>
-                {dirty && <button className="access-secondary" type="button" onClick={reset}>Reset</button>}
-                <button className="access-primary" type="submit" disabled={!dirty || busy}>
+                {dirty && <button className="access-secondary" type="button" disabled={busy || role.editable === false} onClick={reset}>Reset</button>}
+                {!role.system && remove && (
+                  <button
+                    className="access-danger"
+                    type="button"
+                    disabled={busy || !canDeleteRole}
+                    title={canDeleteRole ? `Delete ${role.label}` : 'This role cannot be deleted while assigned to a ministry, your account, or outside your permissions.'}
+                    onClick={() => setDeleteConfirmOpen(true)}
+                  >
+                    <Trash2 aria-hidden="true" size={14} /> Delete role
+                  </button>
+                )}
+                <button className="access-primary" type="submit" disabled={!dirty || busy || role.editable === false}>
                   {busy ? 'Saving…' : 'Save'}
                 </button>
               </div>
             </header>
             <div className="access-role-categories" aria-label="Role permissions">
-              {permissionCatalog.length ? <PermissionChoices items={permissionCatalog.map(permission => ({
-                ...getPermissionChoice(permission),
-                disabled: role.additions_allowed === false && !current.includes(permission.id),
-              }))} selected={selected}
-                onToggle={(id, checked) => setDrafts(currentDrafts => ({
-                  ...currentDrafts,
-                  [roleId]: toggle(selected, id, checked),
-                }))}
-                onToggleGroup={(permissions, checked) => setDrafts(currentDrafts => {
-                  const nextSelection = new Set(currentDrafts[roleId] ?? current);
-                  permissions.forEach(permission => {
-                    if (checked) nextSelection.add(permission.id);
-                    else nextSelection.delete(permission.id);
-                  });
-                  return { ...currentDrafts, [roleId]: [...nextSelection] };
-                })} />
-                : <button type="button" className="access-link" onClick={() => goToTab('permissions')}>Set up a permission</button>}
+              {permissionCatalog.length ? <fieldset disabled={busy || role.editable === false}>
+                <PermissionChoices items={permissionCatalog.map(permission => ({
+                  ...getPermissionChoice(permission),
+                  disabled: role.additions_allowed === false && !current.includes(permission.id),
+                }))} selected={selected}
+                  onToggle={(id, checked) => setDrafts(currentDrafts => ({
+                    ...currentDrafts,
+                    [activeRoleId]: toggle(selected, id, checked),
+                  }))}
+                  onToggleGroup={(permissions, checked) => setDrafts(currentDrafts => {
+                    const nextSelection = new Set(currentDrafts[activeRoleId] ?? current);
+                    permissions.forEach(permission => {
+                      if (checked) nextSelection.add(permission.id);
+                      else nextSelection.delete(permission.id);
+                    });
+                    return { ...currentDrafts, [activeRoleId]: [...nextSelection] };
+                  })} />
+              </fieldset>
+                : <button type="button" className="access-link" disabled={busy} onClick={() => goToTab('permissions')}>Set up a permission</button>}
             </div>
-          </fieldset>
+          </div>
         </form>
       </>}
       {!role && <EmptyPanel icon={ShieldCheck} title="No custom roles">
@@ -571,6 +619,17 @@ export function RolesPanel({ data, busy, create, save, goToTab, createOpen, onCr
       title="Update this role’s permissions?"
       description={`This will change the access granted to everyone assigned ${role?.label || 'this role'}.`}
       confirmLabel="Update permissions"
+    />
+    <AlertDialog
+      open={deleteConfirmOpen}
+      onClose={() => setDeleteConfirmOpen(false)}
+      onConfirm={confirmDelete}
+      variant="destructive"
+      title={`Delete ${role?.label || 'this role'}?`}
+      description={assignedUserCount > 0
+        ? `This will permanently delete ${role?.label || 'this role'}. ${assignedUserCount} assigned ${assignedUserCount === 1 ? 'user' : 'users'} will lose the permissions granted by this role and will need to sign in again.`
+        : `This will permanently delete ${role?.label || 'this role'}. This action cannot be undone.`}
+      confirmLabel="Delete role"
     />
   </div>;
 }

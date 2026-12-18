@@ -454,7 +454,7 @@
   padding-top: 1rem;
 }
 
-.access-primary, .access-secondary {
+.access-primary, .access-secondary, .access-danger {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -472,6 +472,9 @@
 .access-primary:disabled { background: #e8eeec; color: #55635f; cursor: default; }
 .access-secondary { border-color: #b6c5c1; }
 .access-secondary:hover { background: var(--access-tint); }
+.access-danger { border-color: #f3c4c4; background: #fff; color: #b42318; }
+.access-danger:not(:disabled):hover { border-color: #e49b9b; background: #fef3f2; }
+.access-danger:disabled { border-color: #e4e7ec; background: #f9fafb; color: #98a2b3; cursor: not-allowed; }
 
 .access-link { justify-self: start; color: var(--access-accent); font-weight: 650; text-decoration: underline; text-underline-offset: 0.15em; cursor: pointer; }
 .access-page :is(button, select, .access-input, .access-choice input):focus-visible { outline: 2px solid var(--access-accent); }
@@ -636,7 +639,8 @@
 }
 .access-select-all .access-check-indicator { margin-top: 0; }
 .access-permission-toolbar .access-primary,
-.access-permission-toolbar .access-secondary { min-height: 2.1rem; padding: 0.45rem 0.75rem; }
+.access-permission-toolbar .access-secondary,
+.access-permission-toolbar .access-danger { min-height: 2.1rem; padding: 0.45rem 0.75rem; }
 .access-role-create-heading {
   display: flex;
   align-items: flex-start;

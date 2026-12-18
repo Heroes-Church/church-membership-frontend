@@ -76,7 +76,9 @@ function Editor({ currentUser }) {
   }
 
   function goToPermissionManagement(target) {
-    goToView('role', true);
+    if (busy) return;
+    goToView('role', target !== 'roles');
+    if (target === 'roles') setCreateRoleOpen(true);
     if (target === 'permissions') setPermissionCatalogOpen(true);
   }
 
@@ -105,9 +107,26 @@ function Editor({ currentUser }) {
 
   async function createRole(label) {
     const role = await mutate('/roles', 'POST', { label },
-      (current, { id }) => ({ ...current, roles: [...current.roles, { id, label, permissions: [], assignable: true }].sort(byLabel) }),
+      (current, { id }) => ({
+        ...current,
+        roles: [...current.roles, { id, label, permissions: [], assignable: true, editable: true, additions_allowed: true, deletable: true }].sort(byLabel),
+      }),
       `${label} was created. Choose the permissions it should grant.`);
     return role?.id;
+  }
+
+  async function deleteRole(role) {
+    const deleted = await mutate(`/roles/${role.id}`, 'DELETE', undefined,
+      current => ({
+        ...current,
+        roles: current.roles.filter(item => item.id !== role.id),
+        members: current.members.map(member => ({
+          ...member,
+          custom_role_ids: (member.custom_role_ids || []).filter(id => id !== role.id),
+        })),
+      }),
+      `${role.label} was deleted.`);
+    return Boolean(deleted);
   }
 
   const saveRole = (role, permissions) => mutate(`/roles/${role.id}`, 'PUT', { permissions },
@@ -174,7 +193,7 @@ function Editor({ currentUser }) {
 
       {data ? <>
         <section id="access-panel-role" role="tabpanel" aria-labelledby="access-tab-role" hidden={view !== 'role'}>
-          <RolesPanel data={data} busy={busy} create={createRole} save={saveRole}
+          <RolesPanel data={data} busy={busy} create={createRole} save={saveRole} remove={deleteRole}
             goToTab={goToPermissionManagement} createOpen={createRoleOpen}
             onCreateOpen={() => setCreateRoleOpen(true)}
             onCreateClose={() => setCreateRoleOpen(false)} />
